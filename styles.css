@@ -403,7 +403,8 @@ h1,h2,h3,h4,.brand,.nr-kicker,.btn,.btn-outline,.btn-soft,.nav a{
 /* One approved angular logo on every page; never crop the brand artwork. */
 .brand .brand-logo,.footer .brand .brand-logo,.nr-kicker .nr-wordmark,.nr-bannerbrand .nr-wordmark,.nr-logo-inline .nr-wordmark{height:auto;min-height:0;aspect-ratio:3/1;object-fit:contain;object-position:center;max-width:100%;filter:none!important}
 .topinner>.brand{flex-shrink:0}
-.footer .brand-logo{width:230px;height:auto;max-width:100%}
+/* Align the visible mark with the footer text; the source has a 7% left inset. */
+.footer .brand-logo{width:230px;height:auto;max-width:100%;transform:translateX(-7%)}
 .hero-crop.hero-short{width:100%;min-height:0;height:auto;max-height:none}
 .hero-crop.hero-short>img{position:static;display:block;width:100%;height:auto;min-height:0;max-height:none;object-fit:contain;filter:none}
 @media(max-width:560px){.topinner{gap:10px;padding-inline:14px}.brand .brand-logo{width:140px}.home-hero-actions{padding-top:16px}}
