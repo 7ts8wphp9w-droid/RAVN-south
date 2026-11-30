@@ -163,8 +163,8 @@ function journal(repbook=false){
   return repbook?window.ravnRepbookWrap(body):`<div class="wrap">${body}</div>`;
 }
 
-function rememberJournalWorkout(program, exercises){
-  journalState().workout={program,exercises};
+function rememberJournalWorkout(program, day, exercises){
+  journalState().workout={program,day,exercises};
 }
 
 document.addEventListener('toggle',event=>{
@@ -225,8 +225,8 @@ document.addEventListener('submit',async event=>{
       s.logs.unshift(journalProgressLog(row));
       s.points+=row.points;
       if(key==='training'&&state.workout){
-        const {program,exercises}=state.workout;
-        s.fitnessSessions=[...(s.fitnessSessions||[]),{date:new Date().toISOString(),program:program.id,exercises}];
+        const {program,day,exercises}=state.workout;
+        s.fitnessSessions=[...(s.fitnessSessions||[]),{date:new Date().toISOString(),program:program.id,day,exercises}];
         s.program=program.title;
         state.workout=null;
       }
