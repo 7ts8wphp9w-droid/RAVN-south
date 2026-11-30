@@ -164,14 +164,24 @@ button:not(:disabled),a{touch-action:manipulation}
 .f-facts span{color:var(--muted)}.f-facts strong{text-align:right}
 .f-benefits{list-style:none;padding:0;columns:2;column-gap:35px}
 .f-benefits li{margin:9px 0;color:var(--accent)}.f-benefits li:before{content:'✓';background:#5a4564;color:white;border-radius:50%;padding:1px 5px;margin-right:9px}
-.f-week-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:15px}
-.f-week-day{padding:15px;display:flex;flex-direction:column;background:var(--card2);border:1px solid var(--edge);gap:8px;color:var(--white)}
-.f-week-day b{font-size:12px}.f-week-day span{font-size:12px;color:var(--muted)}
+.f-week-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:15px}
+.f-week-day{padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:var(--card2);border:1px solid var(--edge);border-radius:8px;color:var(--white);font:inherit;text-align:left;cursor:pointer;min-width:0}
+.f-week-day strong{font-size:15px}
+.f-week-day span{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.f-week-day small{margin-top:auto;font-size:13px;color:var(--accent)}
 .f-week-day.f-rest{background:var(--card)}
+.f-week-day:hover,.f-week-day[aria-expanded="true"]{border-color:var(--accent)}
+.f-week-day[aria-expanded="true"]{background:#2c2133}
+.f-week-day:focus-visible,.f-exercise input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.f-workout-help{font-size:14px;margin:0 0 14px}
+.f-day-checklist{padding:clamp(12px,2.5vw,22px);background:var(--card2);border:1px solid var(--edge);border-radius:8px}
+.f-day-checklist h3{margin:0 0 8px;scroll-margin-top:24px}
+.f-day-checklist p{font-size:14px}
 .f-exercise-list{margin:14px 0 18px}
-.f-exercise{display:flex;align-items:center;gap:12px;padding:14px 10px;border-bottom:1px solid #dcc3e6;font-size:14px;cursor:pointer}
-.f-exercise input{height:19px;width:19px;accent-color:#533f5c}
+.f-exercise{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 4px;border-bottom:1px solid var(--edge);font-size:15px;cursor:pointer}
+.f-exercise input{height:21px;width:21px;flex:0 0 21px;margin:0;accent-color:#cfb4dc}
 .f-exercise:has(input:checked) span{text-decoration:line-through;color:var(--muted)}
+.f-path-workout{border-top:1px solid var(--edge);min-height:0}
 .f-detail-content .btn{background:var(--green);color:var(--card2)}
 .f-detail-content .btn-outline{color:var(--accent);border-color:#70587a}
 .f-detail-content details{padding:13px 0;border-bottom:1px solid #cbb2d4}

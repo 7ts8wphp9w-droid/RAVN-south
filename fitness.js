@@ -7,36 +7,36 @@ const fitnessCategories = [
  {slug:'functional',title:'CROSSFIT / FUNCTIONAL CONDITIONING',short:'CrossFit / Functional',subtitle:'BUILD CAPACITY. INCREASE RESILIENCE. BE READY.',description:'Varied conditioning and full-body functional strength training.',icon:'',hero:'fitness-functional',features:['Full-body fitness','Mental toughness','Real-world ready'],tabs:['All','WODs','Conditioning','Hybrid','Competition']},
  {slug:'tempo',title:'TIME UNDER TENSION & EXPLOSIVE TRAINING',short:'Time Under Tension',subtitle:'CONTROL. DRIVE. EXPLODE.',description:'Develop muscular control and athletic power through tempo and explosive work.',icon:'',hero:'fitness-tempo',features:['Muscle control','Explosive power','Athletic performance'],tabs:['All','Tempo','Explosive','Plyometrics','Speed & Power']}
 ];
-function fp(id,category,title,level,days,mins,kind,goal,desc,exercises,place='Gym',equipment='Full gym',weeks=10){return {id,category,title,level,days,mins,kind,goal,desc,exercises,place,equipment,weeks};}
+function fp(id,category,title,level,days,mins,kind,goal,desc,place='Gym',equipment='Full gym',weeks=10){return {id,category,title,level,days,mins,kind,goal,desc,place,equipment,weeks};}
 const fitnessPrograms=[
- fp('upper-lower-mass','bulking','Upper/Lower Mass Build','Intermediate',4,70,'Upper/Lower','Build muscle','Build size and strength with a balanced upper/lower split.',['Upper A · Incline bench 3 × 8–10','Upper A · Lat pulldown 3 × 8–10','Lower A · Squat variation 3 × 8–10','Lower A · Leg extensions 3 × 10–12','Upper B · Row 3 × 8–10','Lower B · Romanian deadlift 3 × 8–10']),
- fp('push-pull-legs-bulk','bulking','Push Pull Legs Bulk','Intermediate',6,70,'Push Pull Legs','Build muscle','Higher-volume push, pull and legs training with recovery planned in.',['Push · Incline press 3 × 8–10','Push · Shoulder press 3 × 8–10','Pull · Row 3 × 8–10','Pull · Pulldown 3 × 10','Legs · Squat 3 × 8–10','Legs · Leg extension 3 × 10–12']),
- fp('total-mass-blueprint','bulking','Total Mass Blueprint','Advanced',5,85,'Specialised','Build muscle','Higher training volume and progressive overload for experienced lifters.',['Incline press 4 × 8–10','Chest-supported row 4 × 8–10','Squat 4 × 8–10','Romanian deadlift 3 × 8–10','Lateral raise 3 × 12','Recovery and log review']),
- fp('lean-strength-cut','cutting','Lean Strength Cut','Intermediate',4,55,'Lean Strength','Lose fat','Maintain strength and muscle while pursuing a sustainable cut.',['Incline bench 3 × 8–10','Seated row 3 × 10','Leg press 3 × 10','Leg extension 3 × 12','20-min incline walk']),
- fp('cut-and-condition','cutting','Cut & Condition','Intermediate',5,55,'Metabolic','Lose fat','A combination of resistance training and practical cardio.',['Warm up 8 min','Incline dumbbell press 3 × 10','Lat pulldown 3 × 10','Bike intervals 10 min','Recovery walk and cool down']),
- fp('shred-protocol','cutting','Shred Protocol','Advanced',6,70,'High Intensity','Lose fat','A higher-demand programme with strength retention as its priority.',['Strength circuit','Compound movement sets','Conditioning intervals','Mobility and recovery check']),
- fp('hypertrophy-foundation','bodybuilding','Hypertrophy Foundation','Beginner',4,55,'Hypertrophy','Build muscle','A steady foundation for muscular development and technique.',['Incline dumbbell bench 3 × 10','Cable row 3 × 10','Leg press 3 × 10','Lateral raise 3 × 12']),
- fp('classic-physique','bodybuilding','Classic Physique','Intermediate',5,70,'Classic','Build muscle','Balanced development across muscle groups.',['Incline press 3 × 8–10','Cable fly 3 × 12','Pulldown 3 × 10','Leg extensions 3 × 12','Biceps curl 3 × 10']),
- fp('advanced-hypertrophy','bodybuilding','Advanced Hypertrophy','Advanced',6,80,'Advanced','Build muscle','Advanced volume and controlled hypertrophy progression.',['Incline bench 4 × 8–10','Cable row 4 × 10','Rear delt fly 4 × 12','Leg press 4 × 10','Progression notes']),
- fp('strength-wave','powerlifting','Strength Wave','Intermediate',4,70,'Intermediate','Get stronger','Structured waves for the three main powerlifts.',['Squat · technique warm-up','Squat · programmed sets','Bench press · programmed sets','Accessory row · 3 × 8','Record loads and reps']),
- fp('powerlifting-foundation','powerlifting','Powerlifting Foundation','Beginner',3,55,'Beginner','Get stronger','Learn the patterns and build a dependable strength base.',['Squat setup 3 × 5','Bench press setup 3 × 5','Deadlift pattern 3 × 5','Brace and mobility']),
- fp('peak-strength','powerlifting','Peak Strength','Advanced',4,85,'Peaking','Get stronger','Preparation for a strength peak with planned recovery.',['Squat top sets','Bench press top sets','Deadlift top sets','Technique and recovery notes']),
- fp('wod-engine','functional','WOD Engine','Intermediate',5,55,'WODs','Improve conditioning','Varied training sessions for work capacity.',['Dynamic warm-up','Row 500 m','Kettlebell swings 3 × 12','Scaled conditioning round','Cool down']),
- fp('functional-strength','functional','Functional Strength','Intermediate',4,55,'Hybrid','Improve conditioning','A blend of strength and conditioning for day-to-day performance.',['Goblet squat 3 × 10','Farmer carry 3 rounds','Sled push 4 rounds','Core work 3 rounds']),
- fp('crossfit-comp-prep','functional','CrossFit Comp Prep','Advanced',6,80,'Competition','Improve conditioning','Competition preparation for experienced participants.',['Skill warm-up','Strength focus','Scaled benchmark workout','Recovery and technique review']),
- fp('tempo-hypertrophy','tempo','Tempo Hypertrophy','Intermediate',4,55,'Tempo','Build power','Time-under-tension sessions with controlled lifting.',['Incline press · 3-sec lower 3 × 8','Row · 3-sec lower 3 × 8','Split squat · 3-sec lower 3 × 10','Record controlled reps']),
- fp('power-and-speed','tempo','Power & Speed','Advanced',4,55,'Speed & Power','Build power','Develop explosive athletic strength with full recovery between efforts.',['Movement prep','Short sprints · 5 rounds','Medicine-ball chest throw · 4 × 5','Low-volume jumps · 3 × 5']),
- fp('plyometric-power','tempo','Plyometric Power','Intermediate',3,40,'Plyometrics','Build power','Develop jump and landing quality with manageable volume.',['Landing mechanics 3 × 5','Low box jump 3 × 5','Lateral bound 3 × 5','Recovery walk']),
- fp('beginner-strength','beginner','Beginner Strength','Beginner',3,45,'Beginner','Get stronger','Simple introductory gym sessions that build confidence and control.',['Warm-up','Leg press 3 × 10','Incline press 3 × 10','Cable row 3 × 10'], 'Gym','Basic gym',6),
- fp('home-foundation','home','Home Foundation','Beginner',3,35,'Home','Get stronger','A practical starter routine without a gym membership.',['Squat to chair 3 × 10','Incline push-up 3 × 8','Hip hinge 3 × 10','Mobility'], 'Home','Bodyweight',6),
- fp('conditioning-base','conditioning','Conditioning Base','Beginner',3,40,'Conditioning','Improve conditioning','Cardiovascular work you can build into your life.',['Brisk walk 15 min','Intervals 10 min','Mobility 10 min'], 'Either','Bodyweight',6),
- fp('strength-power','strength','Strength & Power','Intermediate',4,60,'Strength','Get stronger','Compound strength and well-controlled power movements.',['Incline press 3 × 8','Squat 3 × 8','Rows 3 × 8','Medicine-ball throw 3 × 5']),
- fp('athletic-performance','athletic','Athletic Performance','Intermediate',4,50,'Athletic','Build power','Movement, speed, endurance and coordination training.',['Dynamic mobility','Acceleration drills','Lateral bounds','Aerobic cool-down'], 'Either','Minimal equipment')
+ fp('upper-lower-mass','bulking','Upper/Lower Mass Build','Intermediate',4,70,'Upper/Lower','Build muscle','Build size and strength with a balanced upper/lower split.'),
+ fp('push-pull-legs-bulk','bulking','Push Pull Legs Bulk','Intermediate',6,70,'Push Pull Legs','Build muscle','Higher-volume push, pull and legs training with recovery planned in.'),
+ fp('total-mass-blueprint','bulking','Total Mass Blueprint','Advanced',5,85,'Specialised','Build muscle','Higher training volume and progressive overload for experienced lifters.'),
+ fp('lean-strength-cut','cutting','Lean Strength Cut','Intermediate',4,55,'Lean Strength','Lose fat','Maintain strength and muscle while pursuing a sustainable cut.'),
+ fp('cut-and-condition','cutting','Cut & Condition','Intermediate',5,55,'Metabolic','Lose fat','A combination of resistance training and practical cardio.'),
+ fp('shred-protocol','cutting','Shred Protocol','Advanced',6,70,'High Intensity','Lose fat','A higher-demand programme with strength retention as its priority.'),
+ fp('hypertrophy-foundation','bodybuilding','Hypertrophy Foundation','Beginner',4,55,'Hypertrophy','Build muscle','A steady foundation for muscular development and technique.'),
+ fp('classic-physique','bodybuilding','Classic Physique','Intermediate',5,70,'Classic','Build muscle','Balanced development across muscle groups.'),
+ fp('advanced-hypertrophy','bodybuilding','Advanced Hypertrophy','Advanced',6,80,'Advanced','Build muscle','Advanced volume and controlled hypertrophy progression.'),
+ fp('strength-wave','powerlifting','Strength Wave','Intermediate',4,70,'Intermediate','Get stronger','Structured waves for the three main powerlifts.'),
+ fp('powerlifting-foundation','powerlifting','Powerlifting Foundation','Beginner',3,55,'Beginner','Get stronger','Learn the patterns and build a dependable strength base.'),
+ fp('peak-strength','powerlifting','Peak Strength','Advanced',4,85,'Peaking','Get stronger','Preparation for a strength peak with planned recovery.'),
+ fp('wod-engine','functional','WOD Engine','Intermediate',5,55,'WODs','Improve conditioning','Varied training sessions for work capacity.'),
+ fp('functional-strength','functional','Functional Strength','Intermediate',4,55,'Hybrid','Improve conditioning','A blend of strength and conditioning for day-to-day performance.'),
+ fp('crossfit-comp-prep','functional','CrossFit Comp Prep','Advanced',6,80,'Competition','Improve conditioning','Competition preparation for experienced participants.'),
+ fp('tempo-hypertrophy','tempo','Tempo Hypertrophy','Intermediate',4,55,'Tempo','Build power','Time-under-tension sessions with controlled lifting.'),
+ fp('power-and-speed','tempo','Power & Speed','Advanced',4,55,'Speed & Power','Build power','Develop explosive athletic strength with full recovery between efforts.'),
+ fp('plyometric-power','tempo','Plyometric Power','Intermediate',3,40,'Plyometrics','Build power','Develop jump and landing quality with manageable volume.'),
+ fp('beginner-strength','beginner','Beginner Strength','Beginner',3,45,'Beginner','Get stronger','Simple introductory gym sessions that build confidence and control.', 'Gym','Basic gym',6),
+ fp('home-foundation','home','Home Foundation','Beginner',3,35,'Home','Get stronger','A practical starter routine without a gym membership.', 'Home','Bodyweight',6),
+ fp('conditioning-base','conditioning','Conditioning Base','Beginner',3,40,'Conditioning','Improve conditioning','Cardiovascular work you can build into your life.', 'Either','Bodyweight',6),
+ fp('strength-power','strength','Strength & Power','Intermediate',4,60,'Strength','Get stronger','Compound strength and well-controlled power movements.'),
+ fp('athletic-performance','athletic','Athletic Performance','Intermediate',4,50,'Athletic','Build power','Movement, speed, endurance and coordination training.', 'Either','Minimal equipment')
 ];
 fitnessPrograms.push(
- fp('stretching-beginner','stretching','Beginner Stretching','Beginner',3,10,'Stretching','Improve flexibility','A gentle introduction to stretching, using simple supported positions and a comfortable range of motion.',['Easy walk and gentle joint movements to warm up','Standing calf stretch with hands on a wall · both sides','Supported standing quadriceps stretch · both sides','Seated hamstring stretch with a soft knee · both sides','Relaxed shoulder stretch across the chest · both sides','Finish with easy breathing'], 'Either','Mat and stable support',6),
- fp('stretching-intermediate','stretching','Intermediate Stretching','Intermediate',3,15,'Stretching','Improve flexibility','Build a consistent full-body flexibility routine with controlled floor-based and standing stretches.',['Easy walk and gentle joint movements to warm up','Half-kneeling hip-flexor stretch on a cushioned mat · both sides','Seated hamstring stretch · both sides','Lying figure-four glute stretch · both sides','Side-lying upper-back rotation · both sides','Supported chest and shoulder stretch','Finish with relaxed breathing'], 'Either','Exercise mat',6),
- fp('stretching-advanced','stretching','Advanced Stretching','Advanced',4,20,'Stretching','Improve flexibility','A longer flexibility practice for experienced members, with controlled transitions and individual ranges rather than forced depth.',['Gradual warm-up with walking and gentle mobility','Controlled 90/90 hip-position transitions within your range','Seated wide-leg forward hinge · maintain a long back','Half-kneeling hip-flexor stretch with a gentle overhead reach · both sides','Supported single-leg hamstring stretch · both sides','Side-lying upper-back rotation · both sides','Comfortable calf and shoulder stretches','Finish with relaxed breathing and review your range'], 'Either','Mat and stable support',6)
+ fp('stretching-beginner','stretching','Beginner Stretching','Beginner',3,10,'Stretching','Improve flexibility','A gentle introduction to stretching, using simple supported positions and a comfortable range of motion.', 'Either','Mat and stable support',6),
+ fp('stretching-intermediate','stretching','Intermediate Stretching','Intermediate',3,15,'Stretching','Improve flexibility','Build a consistent full-body flexibility routine with controlled floor-based and standing stretches.', 'Either','Exercise mat',6),
+ fp('stretching-advanced','stretching','Advanced Stretching','Advanced',4,20,'Stretching','Improve flexibility','A longer flexibility practice for experienced members, with controlled transitions and individual ranges rather than forced depth.', 'Either','Mat and stable support',6)
 );
 const fitnessExtras=[['stretching','STRETCHING','Beginner, Intermediate and Advanced flexibility routines',''],['strength','STRENGTH & POWER','Build real strength and perform better',''],['beginner','BEGINNER','Build the right habits. Start here',''],['home','HOME WORKOUTS','Train anywhere, with or without a gym',''],['conditioning','CONDITIONING','Build endurance. Go further',''],['athletic','ATHLETIC PERFORMANCE','Move confidently in the real world','']];
 let fitnessState={category:'all',tab:'All',goal:'all',level:'all',days:'all',equipment:'all',place:'all',search:'',savedOnly:false,detailTab:'Overview',detailId:''};
@@ -89,12 +89,149 @@ function fitnessLanding(){fitnessState.category='all';fitnessState.tab='All';ret
 function fitnessFind(){fitnessState.category='all';fitnessState.tab='All';return `<div class="f-root">${pageHero('FIND YOUR PROGRAMME','FILTER. EXPLORE. BUILD YOUR JOURNEY.','Choose what fits your goals, routine and experience. Advanced programmes require earned readiness.')} ${section('PROGRAMME FINDER',`<div id="fitness-filter-panel">${ffilters()}</div><div id="fitness-results">${fresults()}</div>`)}</div>`}
 function fitnessCategory(slug){if(fitnessState.category!==slug)fitnessState.tab='All';const c=fc(slug), extra=fitnessExtras.find(x=>x[0]===slug);if(!c&&!extra)return notFound();if(fitnessState.category!==slug){fitnessState.tab='All';fitnessState.goal='all';fitnessState.level='all';fitnessState.days='all';fitnessState.place='all';fitnessState.equipment='all';fitnessState.search='';fitnessState.savedOnly=false}fitnessState.category=slug;const name=c?c.title:extra[1], desc=c?c.description:extra[2];return `<div class="f-root"><div class="wrap f-breadcrumb"><a href="#/fitness-programmes">Fitness programmes</a><span>›</span>${esc(name)}</div>${fhero(slug)}<section class="f-intro f-intro-small"><div class="wrap"><div class="eyebrow">${c?'TRAINING CATEGORY':'EXPLORE YOUR OPTIONS'}</div><h1>${esc(name)}</h1><p>${esc(c?c.subtitle:desc)}</p>${c?`<div class="f-features">${c.features.map((x,i)=>`<span>${esc(x)}</span>`).join('')}</div>`:''}</div></section>${section('EXPLORE PROGRAMMES',`<div class="f-tabs">${['all',...programmeLevels].map(l=>`<button class="f-tab ${fitnessState.level===l?'current':''}" data-action="f-level" data-level="${l}">${l==='all'?'All levels':l+' · '+'Subscription'}</button>`).join('')}</div><div class="f-tabs">${(c?c.tabs:['All']).map(t=>`<button class="f-tab ${fitnessState.tab===t?'current':''}" data-action="f-tab" data-tab="${esc(t)}">${esc(t.toUpperCase())}</button>`).join('')}</div><div id="fitness-results">${fresults()}</div><div class="f-category-bottom"><a class="btn-outline" href="#/fitness-programmes">← ALL CATEGORIES</a><a class="btn" href="#/fitness-programmes/find">FIND YOUR PROGRAMME →</a></div>`)}</div>`}
 function favEnabled(p){return(s.fitnessSaved||[]).includes(p.id)}
-function fWorkChecks(p){const checked=s.fitnessExercises?.[today()+'|'+p.id]||[];return `<div class="f-exercise-list">${p.exercises.map((e,i)=>`<label class="f-exercise"><input type="checkbox" class="f-exercise-check" data-program="${p.id}" data-index="${i}" ${checked.includes(i)?'checked':''}/><span>${esc(e)}</span></label>`).join('')}</div><p class="mini">Tick movements as you complete them. This is a personal demo checklist, not independently verified exercise performance.</p>`}
-function fWeekTable(p){if(p.category==='stretching')return `<div class="notice"><strong>${p.days} sessions per week · approximately ${p.mins} minutes</strong><p>Warm up first. Move slowly to a comfortable stretch, breathe normally and avoid bouncing or forcing your range. Ease out of a stretch if it hurts. Work both sides; the checklist below is one full session.</p></div>`;return `<div class="f-week-grid">${Array.from({length:p.days},(_,i)=>`<div class="f-week-day"><b>DAY ${i+1}</b><span>${esc((['Upper body','Lower body','Conditioning','Full body','Skills','Recovery'][i])||'Training')}</span></div>`).join('')}<div class="f-week-day f-rest"><b>RECOVERY</b><span>Rest and sustainable progress</span></div></div><p class="mini">A sample session pattern. Specific exercise days and progression are customised when your complete programme content is added.</p>`}
-function fDetailBody(p){if(!programmeAllowed(p.level))return programmeLock(p.level);if(advancedTrainingLocked(p)&&['Workout Plan','Exercises'].includes(fitnessState.detailTab))return '<div class="notice">Advanced training unlocks after eight recorded training sessions in this demo. Build consistency with a suitable Beginner or Intermediate plan first.</div>';const t=fitnessState.detailTab, completed=s.fitnessSessions?.filter(x=>x.program===p.id).length||0;switch(t){case 'Workout Plan':return fWeekTable(p)+fWorkChecks(p)+`<button class="btn" data-action="f-complete" data-id="${p.id}" ${logged('training')?'disabled':''}>${logged('training')?'✓ TRAINING RECORDED TODAY':'RECORD TRAINING IN JOURNAL'}</button>`;case 'Exercises':return `<h3>EXERCISE CHECKLIST</h3>${fWorkChecks(p)}<p>${p.category==='stretching'?'Warm up first. Use a comfortable range, breathe normally and avoid bouncing or forcing a stretch.':'Warm up and select loads appropriate for your experience. Prioritise technique over weight.'}</p>`;case 'Progression':return `<div class="stats"><div class="stat"><strong>${completed}</strong><span>Recorded sessions</span></div><div class="stat"><strong>${s.points}</strong><span>Arena points (demo)</span></div></div><p>Track your training effort consistently and adjust gradually. Advanced access is earned through demonstrated readiness, not simply purchased.</p>${btn('/fitness-programmes/progress','OPEN TRAINING PROGRESSION',true)}`;case 'Nutrition':return `<h3>NUTRITION SUPPORT</h3><p>Training is supported by sustainable nutrition habits. Explore your six-week rotation without restricting your personal life unnecessarily.</p>${btn('/nutrition','OPEN NUTRITION PLANS',true)}`;case 'FAQ':return `<details open><summary>Is this programme suitable for beginners?</summary><p>This plan is listed as ${esc(p.level)}. Start with a suitable foundation and obtain individual guidance if needed.</p></details><details><summary>Can I start any advanced programme?</summary><p>Advanced options require achieved readiness and consistency; they aren't unlocked by purchasing a more expensive membership.</p></details><details><summary>Will tracking count towards the Arena?</summary><p>One training completion may earn 10 points per day in this local demonstration. Real accounts will need verified scoring.</p></details>`;default:return `<div class="f-facts"><div><span>Goal</span><strong>${esc(p.goal)}</strong></div><div><span>Level</span><strong>${esc(p.level)}</strong></div><div><span>Frequency</span><strong>${p.days} days a week</strong></div><div><span>Duration</span><strong>${p.weeks} weeks (illustrative)</strong></div><div><span>Session length</span><strong>${p.mins} minutes</strong></div><div><span>Equipment</span><strong>${esc(p.equipment)}</strong></div></div><h3>WHAT YOU’LL ACHIEVE</h3><ul class="f-benefits"><li>Follow a structured progression</li><li>Build habits that fit around everyday life</li><li>Improve confidence and exercise technique</li><li>Recognise effort and consistency</li></ul>`}}
+const fitnessRecoveryDay = [
+ 'Optional easy movement',
+ 'Easy walk at a comfortable pace · 10–15 min',
+ 'Gentle shoulder circles and ankle rocks · 2 × 8 per side'
+];
+let fitnessOpenDay;
+
+function fPlanWithWorkouts(id){
+ return fitnessPrograms.find(plan=>plan.id===id)||programData.find(plan=>plan.id===id);
+}
+
+function fWorkoutDays(plan){
+ return [...fitnessWorkouts[plan.id], fitnessRecoveryDay];
+}
+
+function fCanOpenWorkout(plan){
+ return programmeAllowed(plan.level)&&!advancedTrainingLocked(plan);
+}
+
+function fWorkoutDayKey(plan,day){
+ return plan.id+'|'+day;
+}
+
+function fReadWorkoutChecks(plan,day){
+ const progress=s.fitnessWorkoutChecks;
+ if(progress?.week!==journalWeekStart(journalDay()))return [];
+ return progress.days[fWorkoutDayKey(plan,day)]||[];
+}
+
+function fWorkoutCount(completed,total){
+ return completed===total?'Complete':`${completed}/${total} complete`;
+}
+
+function fDayButton(plan,session,day){
+ const [focus,...exercises]=session;
+ const recovery=session===fitnessRecoveryDay;
+ const open=fitnessOpenDay?.program===plan.id&&fitnessOpenDay.day===day;
+ const checked=fReadWorkoutChecks(plan,day);
+ const count=exercises.filter(exercise=>checked.some(item=>item.exercise===exercise)).length;
+ return `<button type="button" class="f-week-day${recovery?' f-rest':''}" data-action="f-open-day"
+   data-id="${plan.id}" data-day="${day}" aria-expanded="${open}" aria-controls="fitness-day-checklist">
+   <strong>${recovery?'Recovery':'Day '+(day+1)}</strong>
+   <span>${esc(focus)}</span>
+   <small data-workout-count>${fWorkoutCount(count,exercises.length)}</small>
+ </button>`;
+}
+
+function fWorkoutChecklist(plan,day){
+ const session=fWorkoutDays(plan)[day];
+ const [focus,...exercises]=session;
+ const recovery=session===fitnessRecoveryDay;
+ const checked=fReadWorkoutChecks(plan,day);
+ const guidance=recovery?'Take a rest day or choose some easy movement.':
+   plan.category==='stretching'?'Move slowly, breathe normally and keep each stretch in a comfortable range.':
+   'Warm up before your main sets. Keep the load and pace appropriate for your experience.';
+ const recorded=logged('training');
+ return `<section class="f-day-checklist" aria-labelledby="fitness-day-heading">
+   <h3 id="fitness-day-heading" tabindex="-1">${recovery?'Recovery':'Day '+(day+1)} · ${esc(focus)}</h3>
+   <p>${guidance}</p>
+   <div class="f-exercise-list">${exercises.map((exercise,index)=>`<label class="f-exercise">
+     <input type="checkbox" class="f-exercise-check" data-program="${plan.id}" data-day="${day}" data-index="${index}"
+       ${checked.some(item=>item.exercise===exercise)?'checked':''}>
+     <span>${esc(exercise)}</span>
+   </label>`).join('')}</div>
+   ${recovery?'':`<button type="button" class="btn" data-action="f-complete" data-id="${plan.id}" data-day="${day}"
+     ${recorded?'disabled':''}>${recorded?'✓ TRAINING RECORDED TODAY':'RECORD TRAINING IN JOURNAL'}</button>`}
+ </section>`;
+}
+
+function fWorkoutPlan(plan){
+ const activeDay=fitnessOpenDay?.program===plan.id?fitnessOpenDay.day:null;
+ return `<p class="f-workout-help">Tap a day to see its exercises. Ticks are saved on this device for the current training week, starting Monday.</p>
+   <div class="f-week-grid">${fWorkoutDays(plan).map((day,index)=>fDayButton(plan,day,index)).join('')}</div>
+   <div id="fitness-day-checklist">${activeDay===null?'':fWorkoutChecklist(plan,activeDay)}</div>`;
+}
+
+function fSelectWorkoutDay(plan,day){
+ const panel=document.getElementById('fitness-day-checklist');
+ const wasOpen=fitnessOpenDay?.program===plan.id&&fitnessOpenDay.day===day;
+ fitnessOpenDay=wasOpen?undefined:{program:plan.id,day};
+ document.querySelectorAll('[data-action="f-open-day"]').forEach(button=>{
+  button.setAttribute('aria-expanded',String(!wasOpen&&Number(button.dataset.day)===day));
+ });
+ panel.innerHTML=wasOpen?'':fWorkoutChecklist(plan,day);
+ if(!wasOpen)document.getElementById('fitness-day-heading').focus();
+}
+
+function fChangeWorkoutCheck(input){
+ const plan=fPlanWithWorkouts(input.dataset.program);
+ if(!plan||!fCanOpenWorkout(plan))return;
+ const day=Number(input.dataset.day);
+ const session=fWorkoutDays(plan)[day];
+ const exercise=session?.[Number(input.dataset.index)+1];
+ if(!exercise)return;
+ const date=journalDay();
+ const week=journalWeekStart(date);
+ const checked=fReadWorkoutChecks(plan,day).filter(item=>item.exercise!==exercise);
+ if(input.checked)checked.push({exercise,date});
+ if(s.fitnessWorkoutChecks?.week!==week)s.fitnessWorkoutChecks={week,days:{}};
+ const days=s.fitnessWorkoutChecks.days;
+ const key=fWorkoutDayKey(plan,day);
+ if(checked.length)days[key]=checked;
+ else delete days[key];
+ try{
+  save();
+ }catch{
+  toast('This browser could only keep your ticks until you close or reload the page.');
+ }
+ const count=session.slice(1).filter(movement=>checked.some(item=>item.exercise===movement)).length;
+ document.querySelector(`[data-action="f-open-day"][data-day="${day}"] [data-workout-count]`).textContent=
+   fWorkoutCount(count,session.length-1);
+}
+
+function fRecordWorkout(plan,day){
+ if(!programmeAllowed(plan.level)){navto('/membership');return;}
+ if(!s.joined){navto('/login');return;}
+ if(advancedTrainingLocked(plan)){toast('Build eight recorded sessions first.');return;}
+ if(logged('training')){toast('Training already recorded today.');return;}
+ const session=fitnessWorkouts[plan.id][day];
+ if(!session)return;
+ const exercises=session.slice(1);
+ const date=journalDay();
+ const checkedToday=fReadWorkoutChecks(plan,day).filter(item=>item.date===date);
+ const completed=exercises.filter(exercise=>checkedToday.some(item=>item.exercise===exercise));
+ if(completed.length<Math.min(2,exercises.length)){
+  toast('Tick at least two exercises from this day that you completed today.');
+  return;
+ }
+ rememberJournalWorkout(plan,day+1,completed);
+ navto(journalRoute('training'));
+}
+
+function fDetailBody(p){if(!programmeAllowed(p.level))return programmeLock(p.level);if(advancedTrainingLocked(p)&&['Workout Plan','Exercises'].includes(fitnessState.detailTab))return '<div class="notice">Advanced training unlocks after eight recorded training sessions in this demo. Build consistency with a suitable Beginner or Intermediate plan first.</div>';const t=fitnessState.detailTab, completed=s.fitnessSessions?.filter(x=>x.program===p.id).length||0;switch(t){case 'Workout Plan':case 'Exercises':return fWorkoutPlan(p);case 'Progression':return `<div class="stats"><div class="stat"><strong>${completed}</strong><span>Recorded sessions</span></div><div class="stat"><strong>${s.points}</strong><span>Arena points (demo)</span></div></div><p>Track your training effort consistently and adjust gradually. Advanced access is earned through demonstrated readiness, not simply purchased.</p>${btn('/fitness-programmes/progress','OPEN TRAINING PROGRESSION',true)}`;case 'Nutrition':return `<h3>NUTRITION SUPPORT</h3><p>Training is supported by sustainable nutrition habits. Explore your six-week rotation without restricting your personal life unnecessarily.</p>${btn('/nutrition','OPEN NUTRITION PLANS',true)}`;case 'FAQ':return `<details open><summary>Is this programme suitable for beginners?</summary><p>This plan is listed as ${esc(p.level)}. Start with a suitable foundation and obtain individual guidance if needed.</p></details><details><summary>Can I start any advanced programme?</summary><p>Advanced options require achieved readiness and consistency; they aren't unlocked by purchasing a more expensive membership.</p></details><details><summary>Will tracking count towards the Arena?</summary><p>One training completion may earn 10 points per day in this local demonstration. Real accounts will need verified scoring.</p></details>`;default:return `<div class="f-facts"><div><span>Goal</span><strong>${esc(p.goal)}</strong></div><div><span>Level</span><strong>${esc(p.level)}</strong></div><div><span>Frequency</span><strong>${p.days} days a week</strong></div><div><span>Duration</span><strong>${p.weeks} weeks (illustrative)</strong></div><div><span>Session length</span><strong>${p.mins} minutes</strong></div><div><span>Equipment</span><strong>${esc(p.equipment)}</strong></div></div><h3>WHAT YOU’LL ACHIEVE</h3><ul class="f-benefits"><li>Follow a structured progression</li><li>Build habits that fit around everyday life</li><li>Improve confidence and exercise technique</li><li>Recognise effort and consistency</li></ul>`}}
 function fitnessDetail(id){let p=fitnessPrograms.find(x=>x.id===id);if(!p)return notFound();if(fitnessState.detailId!==id){fitnessState.detailId=id;fitnessState.detailTab='Overview'}let c=fc(p.category), locked=!programmeAllowed(p.level)||(advancedTrainingLocked(p));const tabs=['Overview','Workout Plan','Exercises','Progression','Nutrition','FAQ'];return `<div class="f-root"><div class="wrap f-breadcrumb"><a href="#/fitness-programmes">Fitness programmes</a><span>›</span><a href="#${fitHref('category/'+p.category)}">${esc(c?.short||p.category)}</a><span>›</span>${esc(p.title)}</div><section class="section f-details-section"><div class="wrap"><div class="f-detail-hero f-programme-photo-hero"><div class="f-detail-visual">${fitnessPhoto(p.id)}</div><div class="f-detail-info"><div class="eyebrow">RAVN SOUTH · TRAINING PROGRAMME</div><h1>${esc(p.title.toUpperCase())}</h1><p class="f-detail-sub">${p.category==='stretching'?'MOVE FREELY. BUILD YOUR ROUTINE.':'BUILD REAL PROGRESS. DO IT. PROVE IT.'}</p><p>${esc(p.desc)}</p><div class="f-meta">${flevelTag(p.level)}${accessLabel(p.level)}<span> ${p.days} days/week</span><span> ${p.mins} min</span></div><div class="f-detail-actions"><button class="btn" data-action="f-start" data-id="${id}">${!programmeAllowed(p.level)?'SUBSCRIPTION REQUIRED':s.program===p.title?'✓ SELECTED PROGRAMME':locked?'EARN ACCESS TO START':'START PROGRAMME →'}</button><button class="btn-outline" data-action="f-save" data-id="${id}">${favEnabled(p)?'SAVED':'SAVE'}</button></div>${locked?'<p class="mini">All levels require a subscription. Preview available. Advanced start access unlocks after eight recorded training sessions in this demo; real eligibility needs a verified account.</p>':''}</div></div><div class="f-detail-tabs">${tabs.map(t=>`<button class="f-tab ${fitnessState.detailTab===t?'current':''}" data-action="f-detail-tab" data-tab="${t}">${t.toUpperCase()}</button>`).join('')}</div><div class="f-detail-content">${fDetailBody(p)}</div></div></section></div>`}
 function fitnessProgress(){const sessions=s.fitnessSessions||[], days=Array.from({length:8},(_,i)=>{let date=new Date();date.setDate(date.getDate()-(7-i)*7);let count=sessions.filter(x=>{let d=new Date(x.date);return d>date&&d<=new Date(date.getTime()+7*86400000)}).length;return{date,count}});const max=Math.max(1,...days.map(x=>x.count));return `<div class="f-root">${pageHero('TRAINING PROGRESSION','TRACK YOUR WORK. SEE YOUR PROGRESS.','Your sessions, achievements and next steps — saved privately on this device in the demonstration.')}${section('YOUR PROGRESSION',`${memberNotice()}<div class="f-stats"><div><span>WORKOUTS COMPLETED</span><strong>${sessions.length}</strong></div><div><span>TRAINING THIS MONTH</span><strong>${sessions.filter(x=>x.date.slice(0,7)===month()).length}</strong></div><div><span>PERSONAL BESTS</span><strong>${(s.fitnessPBs||[]).length}</strong></div><div><span>TOTAL ARENA POINTS</span><strong>${s.points}</strong></div></div><div class="f-progress-layout"><div class="f-chart card"><h3>TRAINING SESSIONS · LAST 8 WEEKS</h3><div class="f-bars">${days.map((d,i)=>`<div class="f-bar-col"><div class="f-bar" style="height:${Math.max(3,d.count/max*100)}%" title="${d.count} sessions"></div><small>W${i+1}</small></div>`).join('')}</div><p class="mini">Demonstration activity only. No sample numbers are presented as your actual achievements.</p></div><div class="card"><h3>NEXT STEP</h3><p>Selected programme: <strong>${esc(s.program)}</strong></p><p>Training today: <strong>${logged('training')?'Completed':'Not yet recorded'}</strong></p>${btn('/fitness-programmes','BROWSE PROGRAMMES →')}<div class="line"></div><h3>YOUR ARENA LEVEL</h3><p>Level ${level()} · ${rankProgress()} / ${pointsPerRank} points to the next level</p><div class="progress"><span style="width:${pct()}%"></span></div>${btn('/repbook/challenges','VIEW ARENA →',true)}</div></div>`)}</div>`}
 function fitnessRoute(p){if(p==='/fitness-programmes')return fitnessLanding();if(p.startsWith('/fitness-programmes/level/')){const level=programmeLevels.find(x=>x.toLowerCase()===p.split('/')[3]);if(!level)return notFound();fitnessState={...fitnessState,level,category:'all',goal:'all',days:'all',equipment:'all',place:'all',search:'',savedOnly:false};return fitnessFind()}if(p==='/fitness-programmes/find')return fitnessFind();if(p==='/fitness-programmes/progress')return fitnessProgress();if(p.startsWith('/fitness-programmes/category/'))return fitnessCategory(p.split('/')[3]);if(p.startsWith('/fitness-programmes/programme/'))return fitnessDetail(p.split('/')[3]);return notFound()}
 function fUpdateResults(){let el=document.getElementById('fitness-results');if(el)el.innerHTML=fresults()}
-function fAction(b){switch(b.dataset.action){case 'f-level':fitnessState.level=b.dataset.level;render();return true;case 'f-tab':fitnessState.tab=b.dataset.tab;document.querySelectorAll('[data-action="f-tab"]').forEach(x=>x.classList.toggle('current',x===b));fUpdateResults();return true;case 'f-detail-tab':fitnessState.detailTab=b.dataset.tab;render();return true;case 'f-clear':fitnessState={...fitnessState,goal:'all',level:'all',days:'all',equipment:'all',place:'all',search:'',savedOnly:false,tab:'All'};render();return true;case 'f-save':s.fitnessSaved=s.fitnessSaved||[];s.fitnessSaved=s.fitnessSaved.includes(b.dataset.id)?s.fitnessSaved.filter(x=>x!==b.dataset.id):[...s.fitnessSaved,b.dataset.id];save();toast(s.fitnessSaved.includes(b.dataset.id)?'Programme saved':'Programme removed from saved');render();return true;case 'f-start':{const p=fitnessPrograms.find(x=>x.id===b.dataset.id);if(!p)return true;if(!programmeAllowed(p.level)){navto('/membership');toast('This programme requires a subscription.');return true}if(!s.joined){toast('Join the member demo first to track a programme.');navto('/signup');return true}if(advancedTrainingLocked(p)){toast('Advanced programmes unlock after earned training consistency.');return true}s.program=p.title;s.fitnessActive=p.id;save();fitnessState.detailTab='Workout Plan';toast('Programme selected · workout plan ready');render();return true;}case 'f-complete':{const p=fitnessPrograms.find(x=>x.id===b.dataset.id);if(!p)return true;if(!programmeAllowed(p.level)){navto('/membership');toast('This programme requires a subscription.');return true}if(!s.joined){navto('/login');return true}if(advancedTrainingLocked(p)){toast('Build eight recorded sessions first.');return true}if(logged('training')){toast('Training already recorded today.');return true}const checked=s.fitnessExercises?.[today()+'|'+p.id]||[];if(checked.length<Math.min(2,p.exercises.length)){toast('Tick at least two completed exercises first.');return true}rememberJournalWorkout(p,checked);navto(journalRoute('training'));return true;}default:return false}}
+function fAction(b){switch(b.dataset.action){case 'f-level':fitnessState.level=b.dataset.level;render();return true;case 'f-tab':fitnessState.tab=b.dataset.tab;document.querySelectorAll('[data-action="f-tab"]').forEach(x=>x.classList.toggle('current',x===b));fUpdateResults();return true;case 'f-detail-tab':fitnessState.detailTab=b.dataset.tab;render();return true;case 'f-clear':fitnessState={...fitnessState,goal:'all',level:'all',days:'all',equipment:'all',place:'all',search:'',savedOnly:false,tab:'All'};render();return true;case 'f-save':s.fitnessSaved=s.fitnessSaved||[];s.fitnessSaved=s.fitnessSaved.includes(b.dataset.id)?s.fitnessSaved.filter(x=>x!==b.dataset.id):[...s.fitnessSaved,b.dataset.id];save();toast(s.fitnessSaved.includes(b.dataset.id)?'Programme saved':'Programme removed from saved');render();return true;case 'f-start':{const p=fitnessPrograms.find(x=>x.id===b.dataset.id);if(!p)return true;if(!programmeAllowed(p.level)){navto('/membership');toast('This programme requires a subscription.');return true}if(!s.joined){toast('Join the member demo first to track a programme.');navto('/signup');return true}if(advancedTrainingLocked(p)){toast('Advanced programmes unlock after earned training consistency.');return true}s.program=p.title;s.fitnessActive=p.id;save();fitnessState.detailTab='Workout Plan';toast('Programme selected · workout plan ready');render();return true;}case 'f-open-day':case 'f-complete':{
+ const plan=fPlanWithWorkouts(b.dataset.id);
+ const day=Number(b.dataset.day);
+ if(!plan||!fWorkoutDays(plan)[day])return true;
+ if(b.dataset.action==='f-complete')fRecordWorkout(plan,day);
+ else if(fCanOpenWorkout(plan))fSelectWorkoutDay(plan,day);
+ return true;
+}default:return false}}
 function fFilterChange(target){let key=target.dataset.fFilter;if(!key)return false;fitnessState[key]=target.type==='checkbox'?target.checked:target.value;fUpdateResults();return true}
