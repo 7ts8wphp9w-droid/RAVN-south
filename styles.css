@@ -171,7 +171,7 @@ button:not(:disabled),a{touch-action:manipulation}
 .f-week-day small{margin-top:auto;font-size:13px;color:var(--accent)}
 .f-week-day.f-rest{background:var(--card)}
 .f-week-day:hover,.f-week-day[aria-expanded="true"]{border-color:var(--accent)}
-.f-week-day[aria-expanded="true"]{background:#2c2133}
+.f-week-day[aria-expanded="true"]{background:var(--card)}
 .f-week-day:focus-visible,.f-exercise input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .f-workout-help{font-size:14px;margin:0 0 14px}
 .f-day-checklist{padding:clamp(12px,2.5vw,22px);background:var(--card2);border:1px solid var(--edge);border-radius:8px}
@@ -179,7 +179,7 @@ button:not(:disabled),a{touch-action:manipulation}
 .f-day-checklist p{font-size:14px}
 .f-exercise-list{margin:14px 0 18px}
 .f-exercise{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 4px;border-bottom:1px solid var(--edge);font-size:15px;cursor:pointer}
-.f-exercise input{height:21px;width:21px;flex:0 0 21px;margin:0;accent-color:#cfb4dc}
+.f-exercise input{height:21px;width:21px;flex:0 0 21px;margin:0;accent-color:var(--accent)}
 .f-exercise:has(input:checked) span{text-decoration:line-through;color:var(--muted)}
 .f-path-workout{border-top:1px solid var(--edge);min-height:0}
 .f-detail-content .btn{background:var(--green);color:var(--card2)}
