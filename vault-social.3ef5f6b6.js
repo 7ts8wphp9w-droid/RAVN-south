@@ -188,6 +188,9 @@ const celebrations = (() => {
  }};
 })();
 
+function commentRecord(row,me){
+ return {id:row.id,text:row.body,author:row.user_id===me?'me':row.user_id,createdAt:row.created_at,parentId:row.parent_comment_id??null};
+}
 window.loadCommunity=async()=>{
  const version=++feedVersion,me=community.identity(),live=await community.snapshot();
  if(version!==feedVersion||community.identity()!==me)return;
@@ -223,7 +226,7 @@ window.loadCommunity=async()=>{
   likeCounts.set(like.post_id,ids.length);
  }
  data.storyComments={};
- for(const c of live.comments)(data.storyComments[c.post_id]??=[]).push({text:c.body,author:c.user_id===me?'me':c.user_id});
+ for(const c of live.comments)(data.storyComments[c.post_id]??=[]).push(commentRecord(c,me));
  allFollows=live.follows;data.following=allFollows.filter(f=>f.follower_id===me).map(f=>f.followed_id);
  scores=live.scores;ownBadges=live.own;
  const leading=live.months[0];verifiedMonth=leading?{verified:true,rank:1,month:leading.month,daysAtNumberOne:leading.days}:null;
@@ -323,6 +326,7 @@ journalLeaderboard=()=>{
 const photoButton=(size='')=>`<button type="button" class="vs-photo-button ${size}" data-vs="edit-profile" aria-label="Edit profile" title="Edit profile">${portrait('me',size)}<span class="vs-photo-edit" aria-hidden="true">+</span></button>`;
 const glyphs={
  comment:'<path d="M3 19.5 4.8 15.9A5 5 0 0 1 3 12V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v4a5 5 0 0 1-5 5H8z M6.5 10.5h3.2l1.5-2.9 2 5.3 1.5-2.4h2.8"/>',
+ reply:'<path d="m9 5-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2"/>',
  share:'<path d="M12 3v12 M8.5 6.5 12 3l3.5 3.5 M4.5 13v6a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6 M2 14.5v4 M22 14.5v4"/>',
  journal:'<path d="M7 3h13v18H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm0 0v18m4-12h5m-5 4h5"/>',
  gym:'<path d="M3 21h18 M4 21V4h16v17 M10 21v-5h4v5 M7 9h10 M8.5 7v4 M15.5 7v4"/>',
@@ -565,6 +569,10 @@ function openCommentSheet(item,opener){
   <p class="rep-comment-empty">No comments yet.</p>
   <ul class="rep-comment-list" aria-label="Comments"></ul>
   <form class="rep-comment-form">
+   <div class="rep-comment-reply-context" hidden>
+    <span id="rep-comment-target" role="status"></span>
+    <button type="button" class="btn-soft" data-cancel-reply>Cancel</button>
+   </div>
    <div class="rep-comment-line">
     <div class="rep-comment-editor">
      <textarea name="comment" aria-label="Write a comment" placeholder="Write a comment…" required maxlength="500" rows="1" enterkeyhint="send"></textarea>
@@ -579,17 +587,67 @@ function openCommentSheet(item,opener){
  </section>`;
  const list=sheet.querySelector('.rep-comment-list');
  const empty=sheet.querySelector('.rep-comment-empty');
- function appendComment(text){
-  const row=document.createElement('li');
-  row.innerHTML=renderCommentText(text);
-  list.append(row);
-  empty.hidden=true;
- }
- for(const comment of data.storyComments[item.id]||[])appendComment(comment.text);
  const form=sheet.querySelector('form'),input=form.elements.comment,send=form.querySelector('[type=submit]');
  const emojiBox=sheet.querySelector('#rep-comment-emojis'),emojiButton=sheet.querySelector('.rep-comment-emoji-toggle');
- const status=sheet.querySelector('[role=status]');
+ const status=sheet.querySelector('.rep-comment-status');
  const draft=sheet.querySelector('.rep-comment-draft');
+ const replyContext=sheet.querySelector('.rep-comment-reply-context');
+ const replyLabel=replyContext.querySelector('#rep-comment-target');
+ const cancelReply=replyContext.querySelector('[data-cancel-reply]');
+ let commentsById,replyId=null;
+ function renderComments(comments){
+  commentsById=new Map(comments.map(comment=>[comment.id,comment]));
+  const children=new Map();
+  for(const comment of comments){
+   const parentId=commentsById.has(comment.parentId)?comment.parentId:null;
+   if(!children.has(parentId))children.set(parentId,[]);
+   children.get(parentId).push(comment);
+  }
+  const pending=(children.get(null)||[]).slice().reverse();
+  const rows=[];
+  while(pending.length){
+   const comment=pending.pop();
+   const parent=commentsById.get(comment.parentId);
+   const author=esc(member(comment.author).name);
+   rows.push(`<li class="rep-comment${parent?' rep-comment-reply':''}" data-comment-id="${esc(comment.id)}">
+    ${portrait(comment.author)}
+    <div class="rep-comment-content">
+     <strong>${author}</strong>
+     <time datetime="${esc(comment.createdAt)}">${esc(tagDate(comment.createdAt))}</time>
+     ${parent?`<small class="rep-comment-parent">Reply to ${esc(member(parent.author).name)}</small>`:''}
+     <p>${renderCommentText(comment.text)}</p>
+    </div>
+    <button type="button" class="btn-soft rep-comment-reply-button" data-reply-comment aria-label="Reply to ${author}" title="Reply">${icon('reply')}</button>
+   </li>`);
+   const replies=children.get(comment.id)||[];
+   for(let i=replies.length-1;i>=0;i--)pending.push(replies[i]);
+  }
+  list.innerHTML=rows.join('');
+  list.querySelectorAll('[data-media]').forEach(loadTile);
+  empty.hidden=comments.length>0;
+ }
+ function selectReply(comment){
+  replyId=comment?.id??null;
+  replyLabel.textContent=comment?'Replying to '+member(comment.author).name:'';
+  replyContext.hidden=!comment;
+  input.placeholder=comment?'Write a reply…':'Write a comment…';
+  input.setAttribute('aria-label',comment?'Write a reply':'Write a comment');
+  if(comment)input.setAttribute('aria-describedby',replyLabel.id);
+  else input.removeAttribute('aria-describedby');
+ }
+ list.addEventListener('click',event=>{
+  const button=event.target.closest('[data-reply-comment]');
+  if(!button||send.disabled)return;
+  selectReply(commentsById.get(button.closest('[data-comment-id]').dataset.commentId));
+  setEmojis(false);
+  status.textContent='';
+  input.focus({preventScroll:true});
+ });
+ cancelReply.onclick=()=>{
+  selectReply(null);
+  status.textContent='';
+  input.focus({preventScroll:true});
+ };
  const syncDraftScroll=()=>{draft.scrollTop=input.scrollTop};
  function updateDraft(){
   const parts=input.value.split(feelingEmojiPattern);
@@ -630,24 +688,29 @@ function openCommentSheet(item,opener){
   const chime=repbookSounds.posting();
   input.readOnly=true;
   send.disabled=true;
+  cancelReply.disabled=true;
   setEmojis(false);
   status.textContent='';
   try{
-   await community.comment(item.id,text);
+   const me=community.identity();
+   const saved=commentRecord(await community.comment(item.id,text,replyId),me);
+   if(community.identity()!==me)return;
    const comments=data.storyComments[item.id]??=[];
-   comments.push({text,author:'me'});
+   if(!comments.some(comment=>comment.id===saved.id))comments.push(saved);
    document.querySelectorAll('[data-comment-hold]').forEach(button=>{
     if(button.dataset.id!==item.id)return;
     button.setAttribute('aria-label',commentLabel(comments.length));
     button.querySelector('[data-comment-count]').textContent=String(comments.length);
    });
    chime?.();
-   appendComment(text);
+   if(!sheet.open)return;
+   renderComments(comments);
+   selectReply(null);
    input.value='';
    updateDraft();
-   list.scrollTop=list.scrollHeight;
+   list.querySelector(`[data-comment-id="${CSS.escape(saved.id)}"]`)?.scrollIntoView({block:'nearest'});
   }catch(error){status.textContent=error.message}
-  finally{input.readOnly=false;send.disabled=false}
+  finally{input.readOnly=false;send.disabled=false;cancelReply.disabled=false}
  };
  input.addEventListener('keydown',event=>{
   if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
@@ -675,6 +738,7 @@ function openCommentSheet(item,opener){
   if(wasPlaying&&viewer.open&&video.isConnected)video.play().catch(()=>{});
  },{once:true});
  document.body.append(sheet);
+ renderComments(data.storyComments[item.id]||[]);
  fitViewport();
  sheet.showModal();
  input.focus({preventScroll:true});
