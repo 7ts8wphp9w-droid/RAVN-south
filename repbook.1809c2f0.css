@@ -416,18 +416,50 @@ body.gateway-active{margin:0;background:#030304;color:#f7f2fa;color-scheme:dark}
   overscroll-behavior:contain;
   list-style:none;
 }
-.rep-comment-list li {
+.rep-comment {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:start;
+  gap:8px;
   padding:8px 0;
-  white-space:pre-wrap;
   overflow-wrap:anywhere;
 }
-.rep-comment-list li + li {border-top:1px solid #3d2a49}
+.rep-comment + .rep-comment {border-top:1px solid #3d2a49}
+.rep-comment-reply {
+  margin-inline-start:16px;
+  padding-inline-start:8px;
+  border-inline-start:1px solid #634b72;
+}
+.rep-comment > .vs-avatar {width:34px;height:34px;font-size:14px}
+.rep-comment-content strong {display:block;color:#f3eaf7;font-size:14px;line-height:1.3}
+.rep-comment-content time,.rep-comment-parent {display:block;color:#c6b5ce;font-size:12px}
+.rep-comment-parent {margin-top:4px}
+.rep-comment-content p {margin:3px 0 0;white-space:pre-wrap}
+.rep-comment-list .rep-comment-reply-button {
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  padding:0;
+  border-radius:50%;
+}
+.rep-comment-reply-button .rep-icon {width:19px;height:19px}
 .rep-comment-list .rep-feeling-emoji {vertical-align:middle}
 .rep-comment-form {
   display:flex;
   flex:none;
   flex-direction:column;
   margin-top:8px;
+}
+.rep-comment-reply-context:not([hidden]) {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:6px;
+  color:#e4caee;
+  font-size:13px;
+  overflow-wrap:anywhere;
 }
 .rep-comment-editor {
   position:relative;
