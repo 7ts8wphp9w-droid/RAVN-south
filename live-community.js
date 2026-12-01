@@ -2,6 +2,12 @@ const recoveryRedirect = new URLSearchParams(location.hash.slice(1)).get('type')
 const community = (() => {
   const client = window.supabase.createClient('https://boalacuzelujpifbbptm.supabase.co','sb_publishable_WkJOLNBIHKTrU7Jyr1aLvg_tIt1JVtI');
   const bucket = client.storage.from('vault-media');
+  const referralCode = new URLSearchParams(location.search).get('ref');
+  const referralChallenge = location.hash.match(/^#\/repbook\/challenges\/([0-9a-f-]{36})\/?$/i)?.[1];
+  const uuidPattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  const referral = uuidPattern.test(referralCode) && uuidPattern.test(referralChallenge)
+    ? {link:referralCode,target_challenge:referralChallenge}
+    : null;
   let loginReward = null;
   let user = null, ownerOverview = null;
   async function result(request) {
@@ -27,6 +33,13 @@ const community = (() => {
       rows('vault_comments','created_at','id'),rows('arena_step_scores','user_id'),result(client.from('vault_progress').select('*').eq('user_id',identity())),result(client.from('arena_full_month_leaders').select('month,days').eq('user_id',identity()).limit(1)),rows('arena_challenge_results','challenge_id'),rows('vault_expiry_alerts','post_id'),rows('vault_member_levels'),rows('arena_tag_matches','challenge_id'),
       result(client.rpc('claim_my_hidden_honours')).catch(()=>null)]);
     return {profiles,posts,likes,follows,comments,scores,own,months,results,expiryAlerts,levels,tagMatches,hiddenHonours,daily:loginReward};
+  }
+  async function reelViews(ids){
+    const batches=[];
+    for(let start=0;start<ids.length;start+=200){
+      batches.push(result(client.rpc('repbook_reel_view_counts',{reel_ids:ids.slice(start,start+200)})));
+    }
+    return (await Promise.all(batches)).flat();
   }
   async function journalProgress(){
     const accountId=identity(), actions=[];
@@ -78,6 +91,11 @@ const community = (() => {
     const row=await result(client.from('vault_profiles').select('id').eq('id',identity()).maybeSingle());
     if(user?.id!==account.id)return;
     if(!row)await result(client.from('vault_profiles').upsert({id:user.id,display_name:String(user.user_metadata?.display_name||'Member').trim().slice(0,45)||'Member'},{onConflict:'id',ignoreDuplicates:true}));
+    if(user?.id!==account.id)return;
+    if(referral||uuidPattern.test(account.user_metadata?.arena_referral)){
+      return result(client.rpc('arena_attribute_campaign_member',referral||{link:null,target_challenge:null}))
+        .catch(error=>console.warn('Challenge referral failed',error.message));
+    }
   }
   async function upload(file){
     const key=identity()+'/'+crypto.randomUUID();
@@ -87,7 +105,11 @@ const community = (() => {
   async function toggle(table,keys,currentlySet){
     await result(currentlySet?client.from(table).delete().match(keys):client.from(table).upsert(keys,{ignoreDuplicates:true}));
   }
-  return {client,identity,prepare,snapshot,upload,journalProgress,recordJournalEntry,journalEntries,
+  return {client,identity,prepare,snapshot,upload,journalProgress,recordJournalEntry,journalEntries,reelViews,
+    referral,
+    recordReferralOpen:()=>referral?result(client.rpc('arena_record_campaign_open',referral)):Promise.resolve(),
+    analytics:()=>result(client.rpc('repbook_analytics')),
+    createCampaignLink:(id,name)=>result(client.rpc('arena_create_campaign_link',{target_challenge:id,creator_label:name})),
     ownerOverview:()=>ownerOverview,
     clear(){loginReward=null;user=null;ownerOverview=null},
     signed:async key=>(await result(bucket.createSignedUrl(key,3600))).signedUrl,

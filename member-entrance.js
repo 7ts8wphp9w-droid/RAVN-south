@@ -40,6 +40,9 @@
       ${signup?'':'<a href="#/forgot-password">Forgot password?</a>'}
       <a href="#/${signup?'login':'signup'}">${signup?'Already a member? Log in':'Create a free account'}</a></form>`;
     else body='<h1 class="welcome-title">Welcome to Ravnsouth</h1><p class="welcome-copy">Start your fitness journey at your own pace. Track your progress in your private Journal, share your wins in Repbook and take on challenges in Arena. Earn badges and trophies as you reach new milestones.</p><nav><a class="gate-primary" href="#/signup">Sign up free</a><a class="gate-secondary" href="#/login">Log in</a></nav>';
+    if(welcome&&community.referral&&route==='/repbook/challenges/'+community.referral.target_challenge){
+      body='<h1 class="welcome-title">Arena Challenge</h1><p class="welcome-copy">Join ravnsouth free to watch the challenge, give Reps or post your own entry.</p><nav><a class="gate-primary" href="#/signup">Sign up free</a><a class="gate-secondary" href="#/login">Log in</a></nav>';
+    }
     document.getElementById('app').innerHTML=`<main class="gate${welcome?' gate-welcome':''}">${auth?pageBack(forgot&&!recovering?'/login':'/'):''}<section class="gate-brand"><img src="./assets/ravn-angular-logo.png" alt="ravnsouth">${body}</section>${!auth&&ready&&!issue?'<section class="gate-community"><a class="gate-book" href="#/repbook"><span><img class="repbook-app-symbol" src="./assets/repbook-app-symbol.svg" alt=""></span><strong>Repbook</strong></a>'+(account?'':'<a class="gate-book gate-arena" href="#/arena"><strong>Arena</strong></a>')+'</section>':''}</main>`;
   };
   async function session(user){
@@ -49,8 +52,9 @@
     s=structuredClone(defaults);render();
     try{
       if(user){
-        await community.prepare(user);
+        const referredChallenge=await community.prepare(user);
         if(ticket!==generation)return;
+        if(referredChallenge&&destination==='/repbook')destination='/repbook/challenges/'+referredChallenge;
         s={...structuredClone(defaults),...JSON.parse(localStorage.getItem('ravn-member-'+user.id)||'{}'),joined:true,tier:'Free'};
         await syncJournalProgress();
         if(ticket!==generation)return;
@@ -104,12 +108,15 @@
       const signup=!!form.elements.displayName;
       const name=form.elements.displayName?.value.trim();
       if(signup&&name.length<2)throw Error('Enter at least two characters for your display name.');
-      const {error,data}=signup?await community.client.auth.signUp({...credentials,options:{data:{display_name:name},emailRedirectTo:location.origin+'/'}}):await community.client.auth.signInWithPassword(credentials);
+      const metadata={display_name:name};
+      if(signup&&community.referral)metadata.arena_referral=community.referral.link;
+      const {error,data}=signup?await community.client.auth.signUp({...credentials,options:{data:metadata,emailRedirectTo:location.origin+'/'}}):await community.client.auth.signInWithPassword(credentials);
       if(error)throw error;
       if(signup&&!data.session){status.textContent='Check your inbox for the confirmation link, then log in.';form.elements.password.value=''}
     }catch(e){status.textContent=e.message}finally{button.disabled=false}
   });
   render();
+  community.recordReferralOpen().catch(error=>console.warn('Challenge link open failed',error.message));
   community.client.auth.onAuthStateChange((event,sessionData)=>{if(event==='PASSWORD_RECOVERY')recovering=true;
     if(!sessionData && event==='SIGNED_OUT')recovering=false;
     setTimeout(()=>session(sessionData?.user),0)});
