@@ -56,6 +56,8 @@ const feelingEmojiPattern=new RegExp('('+[...feelingsByEmoji.keys()].sort((a,b)=
 let expiryAlerts=[], expiryTimer;
 let reactors=new Map();
 let results=new Map(),likeCounts=new Map(),tagMatches=new Map();
+const reelViewCounts=new Map();
+const metricNumber=new Intl.NumberFormat('en-GB');
 const DAY=86400000;
 let people=[], allFollows=[], ownBadges=[], scores=[], replyTo=null, profilePath=null, feedVersion=0;
 let data={bio:'',photo:'',following:[],likes:[],posts:[],stories:[],storyComments:{}};
@@ -193,7 +195,12 @@ function commentRecord(row,me){
 }
 window.loadCommunity=async()=>{
  const version=++feedVersion,me=community.identity(),live=await community.snapshot();
+ const views=await community.reelViews(live.posts.filter(post=>post.kind==='reel').map(post=>post.id)).catch(()=>null);
  if(version!==feedVersion||community.identity()!==me)return;
+ if(views){
+  reelViewCounts.clear();
+  for(const row of views)reelViewCounts.set(row.post_id,Number(row.views));
+ }
  const levels=new Map(live.levels.map(profile=>[profile.id,profile.level]));
  people=live.profiles.filter(p=>p.id!==me).map(p=>({id:p.id,name:p.display_name,bio:p.bio,avatar:p.avatar_path,level:levels.get(p.id)??null}));
  const mine=live.profiles.find(p=>p.id===me);
@@ -263,6 +270,18 @@ arenaTrophyData=()=>{
  return collection;
 };
 function repTotal(count){return count+' '+(count===1?'Rep':'Reps')}
+function reelViewLabel(count){
+ return count===undefined?'Views unavailable':metricNumber.format(count)+(count===1?' view':' views');
+}
+async function refreshReelViewCount(id){
+ const [row]=await community.reelViews([id]);
+ if(!row)return;
+ const count=Number(row.views);
+ reelViewCounts.set(id,count);
+ document.querySelectorAll('[data-reel-views]').forEach(label=>{
+  if(label.dataset.reelViews===id)label.textContent=reelViewLabel(count);
+ });
+}
 const tagRules='Each reel gets 24 hours to earn Reps from the moment it is posted. The tagged member has 24 hours from the tag to post a response. The most Reps wins a random gold trophy and 25 points. Equal scores are a draw. If nobody responds, the original reel earns its Reel Challenge milestone rewards.';
 const reelRules='<p>Earn each reward once per Reel Challenge video. Each badge and trophy is randomly picked from the five steps.</p>'+
    '<ul><li>10 Reps · Badge</li><li>50 Reps · Bronze trophy</li><li>100 Reps · Bronze trophy and badge</li>'+
@@ -325,6 +344,7 @@ journalLeaderboard=()=>{
 };
 const photoButton=(size='')=>`<button type="button" class="vs-photo-button ${size}" data-vs="edit-profile" aria-label="Edit profile" title="Edit profile">${portrait('me',size)}<span class="vs-photo-edit" aria-hidden="true">+</span></button>`;
 const glyphs={
+ views:'<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',
  comment:'<path d="M3 19.5 4.8 15.9A5 5 0 0 1 3 12V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v4a5 5 0 0 1-5 5H8z M6.5 10.5h3.2l1.5-2.9 2 5.3 1.5-2.4h2.8"/>',
  reply:'<path d="m9 5-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2"/>',
  share:'<path d="M12 3v12 M8.5 6.5 12 3l3.5 3.5 M4.5 13v6a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6 M2 14.5v4 M22 14.5v4"/>',
@@ -487,7 +507,8 @@ function openMediaViewer(item, feedItems=null){
   ${postActions(item,'story-tools')}`,'View '+type);
  if(type==='story'||type==='reel'){
   dialog.dataset.mediaDeadline=item.at+DAY;
-  if(item.author!=='me')community.view(id).catch(error=>console.warn('View recording failed',error.message));
+  if(type==='story'&&item.author!=='me')community.view(id).catch(error=>console.warn('View recording failed',error.message));
+  if(type==='reel'&&(item.author==='me'||!reelViewCounts.has(id)))refreshReelViewCount(id).catch(error=>console.warn('View count unavailable',error.message));
  }
  dialog.classList.add('story-player');
  dialog.classList.add('reel-player');
@@ -787,7 +808,13 @@ function installPlayback(dialog,item,video,feedItems){
     }
    });
   };
-  stage.append(mute);syncVolume();
+  if(item.type==='reel'){
+   const tools=dialog.querySelector('.story-tools');
+   tools.insertBefore(mute,tools.querySelector('.rep-view-count'));
+  }else{
+   stage.append(mute);
+  }
+  syncVolume();
   dialog.classList.add('rep-video-screen');
   const details=document.createElement('div');
   details.className='rep-viewer-details';
@@ -795,8 +822,10 @@ function installPlayback(dialog,item,video,feedItems){
    if(child!==stage&&child!==timeline)details.append(child);
   }
   dialog.append(details);
-  if(matchMedia("(max-width:900px), (max-height:550px) and (pointer:coarse)").matches)dialog.append(mute);
+  if(item.type==='reel')dialog.classList.add('rep-reel-tools-inline');
+  else if(matchMedia("(max-width:900px), (max-height:550px) and (pointer:coarse)").matches)dialog.append(mute);
  }
+ dialog.querySelector('.rep-react')?.focus({preventScroll:true});
  function move(step){
   if(queue.length===1){if(video){video.currentTime=0;video.play().catch(()=>{})}return}
   openMediaViewer(queue[(index+step+queue.length)%queue.length],feedItems);
@@ -819,12 +848,21 @@ function installPlayback(dialog,item,video,feedItems){
   else if(dy< -55&&-dy>1.3*Math.abs(dx))dialog.close();
  },{passive:true});
  let elapsed=0,last=performance.now();
+ let recordView=item.type==='reel'&&item.author!=='me';
+ const image=dialog.querySelector('.rep-media-stage > img.vs-media');
  const bar=timeline.children[position];
  function tick(now){
   if(!dialog.isConnected||!dialog.open)return;
   if(!document.hidden&&!dialog.dataset.sharing&&!document.querySelector('.rep-member-list[open],.rep-comment-sheet[open]')){
    elapsed+=Math.min(now-last,200);
    bar.value=video?(video.duration?video.currentTime/video.duration:0):elapsed/6000;
+   const watched=video?video.currentTime>=1||(video.ended&&video.currentTime>0)
+    :elapsed>=1000&&(!image||(image.complete&&image.naturalWidth>0));
+   if(recordView&&watched){
+    recordView=false;
+    community.view(item.id).then(()=>refreshReelViewCount(item.id))
+     .catch(error=>console.warn('View recording failed',error.message));
+   }
    if(video?video.ended:elapsed>=6000){elapsed=0;move(1)}
   }
   last=now;requestAnimationFrame(tick);
@@ -872,6 +910,7 @@ function postActions(item,extraClass=''){
   ${repControl(item)}
   <button type="button" class="rep-post-action" data-vs="comment" data-id="${id}" aria-label="${commentLabel(comments)}" data-comment-hold title="Hold to see who commented" aria-keyshortcuts="ArrowDown" aria-haspopup="dialog">${icon('comment')}<span data-comment-count aria-hidden="true">${comments||''}</span></button>
   <button type="button" class="rep-post-action" data-vs="share" data-id="${id}" aria-label="Share ${type}" title="Share">${icon('share')}</button>
+  ${item.type==='reel'?`<span class="rep-view-count">${icon('views')}<span data-reel-views="${id}">${reelViewLabel(reelViewCounts.get(item.id))}</span></span>`:''}
  </div>`;
 }
 let hold=null,heldButton=null;
@@ -948,7 +987,7 @@ function home(){const items=visibleFeedPosts();return wrap(`<div class="vs-layou
 function reels(){
  const items=data.posts.filter(x=>x.type==='reel');
  return wrap(`${storyStrip({showPersonalMedia:false})}
-  <div class="sectionhead"><div><h2>REELS</h2></div></div>
+  <div class="sectionhead"><div><h2>REELS</h2></div><button class="btn-outline" type="button" data-vs="analytics">Analytics</button></div>
   <div class="vs-reels">${items.length?items.map(post).join(''):'<p class="mini">Nothing yet…</p>'}</div>`);
 }
 function sharedMediaView(route){
@@ -965,6 +1004,97 @@ function ownerPanel(){
  const stats=community.ownerOverview();
  if(!stats)return '';
  return `<details class="card profile-owner-activity"><summary>Site activity</summary><p>${Number(stats.members)} registered accounts</p><p>Last 7 days · ${Number(stats.posters7d)} members posted · ${Number(stats.posts7d)} posts, reels and stories</p></details>`;
+}
+function analyticsTitle(row){
+ const caption=row.body?.trim().replace(/\s+/g,' ')||'';
+ const title=caption.length>72?caption.slice(0,69)+'…':caption;
+ return title||(row.challenge==='tag'?'Tag Challenge':row.challenge==='reel'?'Reel Challenge':'Reel');
+}
+function metricsTable(label,columns,rows,empty){
+ if(!rows.length)return `<p>${empty}</p>`;
+ return `<div class="rep-analytics-scroll" tabindex="0" role="region" aria-label="${label}"><table class="rep-analytics-table">
+  <thead><tr>${columns.map(column=>`<th scope="col">${column}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(([first,...cells])=>`<tr><th scope="row">${first}</th>${cells.map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody>
+ </table></div>`;
+}
+function campaignURL(challenge,id){
+ const url=new URL('/',location.origin);
+ url.searchParams.set('ref',id);
+ url.hash='/repbook/challenges/'+challenge;
+ return url.href;
+}
+async function showAnalytics(){
+ const dialog=openDialog('<h2>Analytics</h2><div data-analytics-report></div><p role="status" data-analytics-status>Loading analytics…</p>','Reel and challenge analytics');
+ dialog.classList.add('rep-analytics-dialog');
+ const report=dialog.querySelector('[data-analytics-report]');
+ const status=dialog.querySelector('[data-analytics-status]');
+ const format=value=>metricNumber.format(Number(value));
+ const date=value=>new Date(value).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+ const title=row=>`${esc(analyticsTitle(row))}<small>${date(row.created_at)}</small>`;
+ const live=row=>Date.parse(row.expires_at)>Date.now();
+ const challengeStatus=row=>{
+  if(row.resolved_at)return 'Ended';
+  if(Math.max(Date.parse(row.expires_at),Date.parse(row.last_entry_expires_at)||0)>Date.now())return 'Live';
+  return Date.parse(row.reply_deadline)>Date.now()?'Awaiting reply':'Ended';
+ };
+ async function load(){
+  const stats=await community.analytics();
+  if(!dialog.open)return;
+  const {reels,challenges,campaigns,site_owner:siteOwner}=stats;
+  const challengesById=new Map(challenges.map(challenge=>[challenge.id,challenge]));
+  const available=challenges.filter(row=>row.own&&live(row));
+  report.innerHTML=`<p class="mini">${siteOwner?'Site-wide':'Your'} results from the last 30 days. Up to 100 of the most recent reels and challenges are shown in each table.</p>
+   <section><h3>Reels</h3>${metricsTable('Reel results',['Reel','Status','Views','Reps'],reels.map(row=>[
+    title(row),live(row)?'Live':'Ended',format(row.views),format(row.reps)
+   ]),'No reels in this period.')}</section>
+   <section><h3>Arena Challenges</h3>${metricsTable('Challenge results',['Challenge','Status','Reel views','Reps','Entries'],challenges.map(row=>[
+    title(row),challengeStatus(row),format(row.views),format(row.reps),format(row.entries)
+   ]),'No challenges in this period.')}</section>
+   ${siteOwner?`<section><h3>Influencer links</h3><p class="mini">Each link leads to a challenge. Link opens include repeat visits. Views and Reps count activity from members after they arrive through the link.</p>
+    ${available.length?`<form data-campaign-form>
+     <label>Challenge<select name="challenge" required>${available.map(row=>`<option value="${esc(row.id)}">${esc(analyticsTitle(row))} · ${date(row.created_at)}</option>`).join('')}</select></label>
+     <label>Influencer name<input name="creator" maxlength="60" required></label>
+     <button type="submit" class="btn-outline">Create link</button>
+    </form>`:'<p>Post an Arena challenge to create an influencer link.</p>'}
+    ${metricsTable('Influencer link results',['Influencer','Opens','Sign-ups','Views','Reps','Link'],campaigns.map(row=>[
+     `${esc(row.label)}<small>${esc(analyticsTitle(challengesById.get(row.challenge_id)))}</small>`,format(row.opens),format(row.signups),format(row.views),format(row.reps),
+     `<button type="button" class="btn-soft" data-copy-campaign="${esc(campaignURL(row.challenge_id,row.id))}">Copy link</button>`
+    ]),'No influencer links yet.')}</section>`:''}`;
+ }
+ dialog.addEventListener('submit',async event=>{
+  const form=event.target;
+  if(!form.matches('[data-campaign-form]'))return;
+  event.preventDefault();
+  const button=form.querySelector('button');
+  if(button.disabled)return;
+  const challenge=form.elements.challenge.value;
+  const name=form.elements.creator.value.trim();
+  if(!name){status.textContent='Enter the influencer’s name.';return}
+  button.disabled=true;status.textContent='Creating link…';
+  try{
+   const id=await community.createCampaignLink(challenge,name);
+   await load();
+   const copy=[...report.querySelectorAll('[data-copy-campaign]')].find(item=>item.dataset.copyCampaign===campaignURL(challenge,id));
+   copy?.focus();
+   status.textContent='Link ready to copy.';
+  }catch(error){status.textContent=error.message}
+  finally{button.disabled=false}
+ });
+ dialog.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-copy-campaign]');
+  if(!button)return;
+  const link=button.dataset.copyCampaign;
+  try{
+   await navigator.clipboard.writeText(link);
+   status.textContent='Challenge link copied.';
+  }catch{
+   const field=document.createElement('input');
+   field.readOnly=true;field.value=link;field.setAttribute('aria-label','Influencer challenge link');
+   status.replaceChildren(field);field.focus();field.select();
+  }
+ });
+ try{await load();status.textContent=''}
+ catch(error){status.textContent='Analytics could not load. '+error.message}
 }
 function profileView(id='me'){
  const own=id==='me',p=member(id);
@@ -1357,6 +1487,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-vs]');if(!b)return;const {vs:action,id,kind}=b.dataset;
  try{
   if(action==='alerts'){showAlerts();return}
+  if(action==='analytics'){await showAnalytics();return}
   if(action==='follow'||action==='like'){
    if(b.disabled)return;b.disabled=true;
    try{

@@ -627,3 +627,33 @@ body.gateway-active{margin:0;background:#030304;color:#f7f2fa;color-scheme:dark}
 .rep-react[data-rep-hold],[data-comment-hold]{touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .rep-member-list{position:fixed;inset:auto;margin:0;width:max-content;max-width:min(90vw,360px);max-height:48dvh}
 .rep-member-list ul{display:flex;gap:12px;flex-wrap:wrap}.rep-member-list li>a,.rep-member-list li>span{flex-direction:column;gap:4px;font-size:12px}.rep-member-list .vs-avatar{border-radius:50%}
+
+/* Reel controls and analytics */
+.rep-view-count {
+  display:inline-flex;align-items:center;justify-content:flex-end;gap:5px;
+  margin-inline-start:auto;color:#eadcf1;font-size:.875rem;font-variant-numeric:tabular-nums;text-align:right;
+}
+.rep-view-count .rep-icon {width:19px;height:19px;flex:none}
+.story-player .story-tools:has(.rep-view-count) {gap:clamp(3px,1.5vw,10px)}
+.story-player .rep-view-count {color:#fff;overflow-wrap:anywhere}
+.story-player .story-tools .rep-volume {position:static;flex:0 0 44px;width:44px;height:44px;margin-inline-start:auto}
+.story-player .rep-volume + .rep-view-count {margin-inline-start:0}
+@media(max-width:900px),(max-height:550px) and (pointer:coarse){
+  #vs-dialog.rep-reel-tools-inline .rep-viewer-details {
+    padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right));
+  }
+}
+
+#vs-dialog.rep-analytics-dialog {width:min(92vw,56rem);max-width:none;color:#f4eaf9}
+.rep-analytics-dialog section {margin-block:1.25rem}
+.rep-analytics-scroll {overflow-x:auto}
+.rep-analytics-scroll:focus-visible {outline:2px solid #dfb9f2;outline-offset:2px}
+.rep-analytics-table {width:100%;border-collapse:collapse;font-size:.9rem}
+.rep-analytics-table th,.rep-analytics-table td {padding:.55rem .7rem;text-align:right;border-bottom:1px solid #4b3b52;white-space:nowrap}
+.rep-analytics-table :is(th,td):first-child {text-align:left;min-width:8rem;white-space:normal;overflow-wrap:anywhere}
+.rep-analytics-table small {display:block;font-weight:normal;color:#d4c7db}
+.rep-analytics-table button {white-space:nowrap}
+.rep-analytics-dialog [data-campaign-form] {display:flex;align-items:end;flex-wrap:wrap;gap:.65rem;margin-block:1rem}
+.rep-analytics-dialog [data-campaign-form] label {display:grid;gap:.3rem;flex:1 1 12rem;min-width:0}
+.rep-analytics-dialog [data-analytics-status] {position:sticky;bottom:0;padding:.55rem;background:#1a1520}
+.rep-analytics-dialog [data-analytics-status]:empty {display:none}
