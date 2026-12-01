@@ -322,8 +322,75 @@ h1,h2,h3,h4,.brand,.nr-kicker,.btn,.btn-outline,.btn-soft,.nav a{
 .element-emblems{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;margin:20px 0 28px;position:relative}.element-emblems:before{content:'';position:absolute;left:10%;right:10%;height:1px;top:60px;background:linear-gradient(90deg,#ac7249,#9c80a5,#b49abb,#9b7fa4,#7b6185);opacity:.45}.element-emblem{position:relative;text-align:center;display:flex;flex-direction:column;align-items:center;padding:12px 3px;background:none;border:none}.element-orb{display:block;width:100px;height:100px;margin-bottom:22px}.element-emblem .eyebrow{font-size:9px;letter-spacing:.09em;min-height:28px}.element-emblem h3{font-size:clamp(11px,1.3vw,16px);letter-spacing:.035em;margin:10px 0;overflow-wrap:anywhere}.element-emblem p{font-size:12px;line-height:1.6;max-width:180px}.element-emblem .step-explore{margin-top:auto;font-size:11px}.element-emblem:hover .element-orb{transform:scale(1.06)}.element-emblem:focus-visible{outline:3px solid var(--green);outline-offset:6px;border-radius:10px}.mentality-journey-intro{background:radial-gradient(ellipse at 75% 40%,#523e5b44,transparent 60%),linear-gradient(120deg,#120e16,#1d1623);overflow:hidden}.mentality-journey-pair{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:50px;padding-top:30px;padding-bottom:30px}.mentality-journey-copy h2{font-size:clamp(26px,3.2vw,42px);line-height:1.2;margin:18px 0}.mentality-journey-copy p{font-size:16px;line-height:1.85}.journey-pair-portrait{display:block;width:100%;max-height:490px;object-fit:contain;filter:none;mask-image:linear-gradient(#000 91%,transparent);-webkit-mask-image:linear-gradient(#000 91%,transparent)}.step-story-scene{position:relative;max-width:1180px;margin:0 auto;overflow:hidden}.step-story-badge{width:min(72%,320px);margin:0 auto 20px}
 .element-orb .medal-photo,.step-story-badge .medal-photo{
   pointer-events:none;
-  -webkit-mask-image:radial-gradient(circle,#000 67%,transparent 98%);
-  mask-image:radial-gradient(circle,#000 67%,transparent 98%);
+  background-color:transparent;
+}
+/* Clip the baked-in backgrounds at the visible rim of each badge. */
+:is(.element-orb,.step-story-badge) .medal-photo.element-fire{
+  clip-path:polygon(
+    50.98% 7.62%, 54.10% 9.77%, 58.79% 10.55%, 65.43% 12.89%,
+    70.70% 15.62%, 75.00% 18.75%, 78.71% 22.46%, 81.64% 26.37%,
+    84.57% 30.86%, 86.52% 35.16%, 87.70% 39.45%, 88.67% 44.34%,
+    89.26% 49.02%, 88.87% 53.91%, 87.89% 58.79%, 86.52% 63.09%,
+    84.57% 67.38%, 81.84% 71.88%, 78.71% 75.78%, 73.63% 80.27%,
+    68.16% 84.18%, 62.30% 86.33%, 55.27% 88.28%, 50.20% 89.26%,
+    44.14% 88.48%, 39.06% 87.11%, 32.03% 84.38%, 26.17% 80.47%,
+    21.68% 76.17%, 18.55% 71.88%, 15.82% 67.38%, 13.87% 63.09%,
+    12.11% 58.79%, 11.13% 53.91%, 10.74% 49.02%, 11.13% 44.34%,
+    11.91% 39.45%, 13.48% 35.16%, 15.43% 30.86%, 18.36% 26.37%,
+    21.48% 22.46%, 25.59% 18.75%, 30.08% 15.62%, 35.35% 12.89%,
+    42.38% 10.55%, 47.66% 9.77%
+  );
+}
+:is(.element-orb,.step-story-badge) .medal-photo.element-ice{
+  clip-path:polygon(
+    50.20% 6.64%, 53.32% 9.38%, 59.96% 10.55%, 66.21% 12.89%,
+    71.09% 15.62%, 75.20% 18.75%, 79.10% 22.46%, 82.23% 26.37%,
+    84.57% 30.86%, 86.72% 35.16%, 87.89% 39.45%, 88.67% 44.34%,
+    89.06% 49.02%, 88.67% 53.91%, 87.50% 58.79%, 86.33% 63.09%,
+    84.18% 67.38%, 81.45% 71.88%, 76.95% 75.78%, 73.44% 80.47%,
+    68.75% 83.40%, 62.70% 86.33%, 55.47% 88.09%, 52.34% 88.87%,
+    50.20% 90.04%, 48.24% 88.87%, 41.60% 88.09%, 35.55% 86.33%,
+    30.66% 83.59%, 25.78% 80.47%, 21.29% 75.78%, 18.16% 71.88%,
+    15.43% 67.38%, 13.28% 63.09%, 12.11% 58.79%, 10.94% 53.91%,
+    10.55% 49.02%, 10.74% 44.34%, 11.72% 39.45%, 13.09% 35.16%,
+    14.84% 30.86%, 17.58% 26.37%, 20.70% 22.46%, 24.61% 18.75%,
+    28.91% 15.62%, 33.98% 12.89%, 40.62% 10.55%, 47.46% 9.38%
+  );
+}
+:is(.element-orb,.step-story-badge) .medal-photo.element-earth{
+  clip-path:polygon(
+    50.00% 6.84%, 53.12% 9.57%, 59.38% 10.55%, 66.21% 12.89%,
+    71.29% 15.62%, 75.59% 18.75%, 79.49% 22.46%, 82.42% 26.37%,
+    85.16% 30.86%, 87.11% 35.16%, 88.48% 39.45%, 89.26% 44.34%,
+    89.65% 49.02%, 89.45% 53.91%, 88.48% 58.79%, 87.11% 63.09%,
+    85.16% 67.38%, 82.23% 71.88%, 79.10% 75.78%, 74.22% 80.47%,
+    68.36% 84.38%, 63.09% 86.52%, 54.49% 88.87%, 50.39% 89.84%,
+    46.09% 88.87%, 39.06% 87.70%, 32.03% 85.16%, 25.39% 80.47%,
+    20.90% 75.78%, 17.77% 71.88%, 14.45% 67.38%, 12.50% 63.09%,
+    11.13% 58.79%, 10.16% 53.91%, 9.96% 49.02%, 10.35% 44.34%,
+    11.33% 39.45%, 12.70% 35.16%, 14.45% 30.86%, 17.19% 26.37%,
+    20.51% 22.46%, 24.61% 18.75%, 28.91% 15.62%, 34.18% 12.89%,
+    41.21% 10.55%, 47.46% 9.57%
+  );
+}
+:is(.element-orb,.step-story-badge) .medal-photo.element-water{
+  clip-path:polygon(
+    50.00% 9.18%, 58.20% 9.96%, 62.70% 11.13%, 66.80% 12.89%,
+    71.68% 15.62%, 75.78% 18.75%, 79.30% 22.46%, 82.03% 26.37%,
+    84.57% 30.86%, 86.13% 35.16%, 87.50% 39.45%, 88.09% 44.34%,
+    88.28% 49.02%, 87.70% 53.91%, 86.52% 58.79%, 85.16% 63.09%,
+    82.81% 67.38%, 79.88% 71.88%, 75.00% 75.78%, 69.14% 80.66%,
+    63.67% 83.59%, 57.42% 85.55%, 52.93% 86.52%, 49.61% 87.11%,
+    43.55% 86.52%, 37.89% 85.16%, 32.81% 83.01%, 28.32% 80.47%,
+    23.05% 75.78%, 19.53% 71.88%, 16.41% 67.38%, 14.26% 63.09%,
+    12.70% 58.79%, 11.52% 53.91%, 11.13% 49.02%, 11.13% 44.34%,
+    11.91% 39.45%, 13.09% 35.16%, 14.84% 30.86%, 17.38% 26.37%,
+    20.31% 22.46%, 24.02% 18.75%, 28.32% 15.62%, 33.40% 12.89%,
+    38.28% 11.13%, 42.77% 9.96%
+  );
+}
+:is(.element-orb,.step-story-badge) .medal-photo.element-lightning{
+  clip-path:polygon(50.00% 2.15%, 89.71% 23.60%, 89.63% 68.18%, 49.84% 94.90%, 9.81% 69.14%, 9.81% 23.52%);
 }
 .step-story-caption{padding:28px 30px;background:linear-gradient(180deg,#201725,#1a141f);border-bottom:1px solid #54405d}.step-story-caption p{font-size:18px;line-height:1.65;margin:10px 0 0;color:#e7d1f0}.step-story-navigation{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:28px}
 @media(max-width:900px){.element-emblems{grid-template-columns:repeat(3,minmax(0,1fr))}.element-emblems:before{display:none}}
