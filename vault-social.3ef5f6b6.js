@@ -977,7 +977,7 @@ function showParticipantList(id,button){
  list.style.top=(anchor.top>=bounds.height+8?anchor.top-bounds.height-6:Math.max(8,Math.min(anchor.bottom+6,innerHeight-bounds.height-8)))+'px';
  list.querySelectorAll('[data-media]').forEach(loadTile);
 }
-function post(x){const p=member(x.author)||member('me');return `<article class="card vs-post"><div class="vs-post-head"><a href="#/repbook/member/${p.id}" class="vs-person">${portrait(p.id)}<span><strong>${esc(p.name)}</strong><small>${x.at?new Date(x.at).toLocaleDateString('en-GB'):'Sample member · example post'}</small></span></a>${p.id==='me'?`<button class="btn-soft small" data-vs="delete" data-id="${x.id}">${icon('trash')}Delete</button>`:`<button class="btn-outline small" data-vs="follow" data-id="${p.id}" aria-pressed="${data.following.includes(p.id)}">${icon(data.following.includes(p.id)?'check':'plus')}${data.following.includes(p.id)?'Following':'Follow'}</button>`}</div>${postContext(x)}<p class="vs-post-text" data-colour="${postColours.includes(x.colour)?x.colour:'Default'}">${mentionText(postBodyText(x))}</p>${tagLinks(x)}${feedMedia(x)}${postActions(x)}</article>`}
+function post(x){const p=member(x.author)||member('me');return `<article class="card vs-post"><div class="vs-post-head"><a href="#/repbook/member/${p.id}" class="vs-person">${portrait(p.id)}<span><strong>${esc(p.name)}</strong><small>${x.at?new Date(x.at).toLocaleDateString('en-GB'):'Sample member · example post'}</small></span></a>${p.id!=='me'?memberSafety.report(p.id,x.id):''}${p.id==='me'?`<button class="btn-soft small" data-vs="delete" data-id="${x.id}">${icon('trash')}Delete</button>`:`<button class="btn-outline small" data-vs="follow" data-id="${p.id}" aria-pressed="${data.following.includes(p.id)}">${icon(data.following.includes(p.id)?'check':'plus')}${data.following.includes(p.id)?'Following':'Follow'}</button>`}</div>${postContext(x)}<p class="vs-post-text" data-colour="${postColours.includes(x.colour)?x.colour:'Default'}">${mentionText(postBodyText(x))}</p>${tagLinks(x)}${feedMedia(x)}${postActions(x)}</article>`}
 function side(){return `<aside class="vs-sidebar"><article class="card"><div class="eyebrow">MAKE IT YOURS</div><h3>Your place in the Repbook</h3><p>Add a picture and a little about yourself so your profile feels like you.</p><a href="#/profile" class="btn-outline">Edit my profile</a></article><article class="card"><div class="eyebrow">EFFORT COUNTS</div><h3>Progress at your pace</h3><p>Training, nutrition and accountability build your progress. Reps and followers do not earn points.</p><a href="#/accountability" class="btn-outline">My accountability</a></article><article class="card"><h3>Meet the community</h3>${people.map(p=>`<a class="vs-person vs-member-link" href="#/repbook/member/${p.id}">${portrait(p.id)}<span><strong>${esc(p.name)}</strong><small>Member</small></span></a>`).join('')}</article></aside>`}
 window.ravnRepbookWrap=wrap;
 function visibleFeedPosts(){
@@ -1003,7 +1003,7 @@ function editProfile(){const posts=data.posts.filter(item=>item.author==='me');o
 function ownerPanel(){
  const stats=community.ownerOverview();
  if(!stats)return '';
- return `<details class="card profile-owner-activity"><summary>Site activity</summary><p>${Number(stats.members)} registered accounts</p><p>Last 7 days · ${Number(stats.posters7d)} members posted · ${Number(stats.posts7d)} posts, reels and stories</p></details>`;
+ return memberSafety.owner()+`<details class="card profile-owner-activity"><summary>Site activity</summary><p>${Number(stats.members)} registered accounts</p><p>Last 7 days · ${Number(stats.posters7d)} members posted · ${Number(stats.posts7d)} posts, reels and stories</p></details>`;
 }
 function analyticsTitle(row){
  const caption=row.body?.trim().replace(/\s+/g,' ')||'';
@@ -1110,6 +1110,7 @@ function profileView(id='me'){
     <p>${esc(p.bio||'A little about your journey belongs here.')}</p>
     <div class="vs-counts"><span><strong>${posts.length}</strong> posts</span><span><strong>${followers}</strong> followers</span><span><strong>${following}</strong> following</span></div>
    </div>
+   ${own?'':memberSafety.report(id)}
    ${own?'':`<button class="btn" data-vs="follow" data-id="${id}" aria-pressed="${data.following.includes(id)}">${data.following.includes(id)?'Following':'Follow'}</button>`}
   </div>
   ${own?profileProgress()+ownerPanel()+'<button class="btn-outline" type="button" data-logout>Log out</button>':''}

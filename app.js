@@ -177,6 +177,7 @@ function contact(){
         <h1 id="contact-title">Contact</h1>
         <p>For enquiries, feedback or support, please email us.</p>
         <a class="contact-email" href="mailto:${contactAddress}">${contactAddress}</a>
+        ${memberSafety.contact()}
       </div>
     </div>
   </section>`;
@@ -188,6 +189,7 @@ function privacy(){
  return section('Privacy notice',card(`
   <p>This notice explains how ravnsouth uses your information to run your account, Repbook and Arena.</p>
   <h3>Membership age</h3><p>You must be 16 or older to use ravnsouth, including Repbook and Arena. We save your age declaration with your account. This check does not collect your date of birth or an identity document.</p>
+  <h3>Safety reports and appeals</h3><p>We use the details you email to review concerns, contact affected members and consider appeals. Keep identity documents out of your message.</p>
   <h3>Accounts and activity</h3>
   <p>When you sign up, Supabase uses your email address and password to create and secure your account and to provide email verification and password resets. We use your display name and any profile details you add to identify your activity. We use posts, media, follows, comments, reps, views, challenges and awards to run the community, show results and send activity notifications. Your Journal entries and check-in reflections are saved to your account and visible to you. The monthly leaderboard shows badge totals for discoverable profiles. Other members can see your level when your profile is discoverable.</p>
   <h3>Who can see your information</h3>
@@ -199,7 +201,7 @@ function privacy(){
   <p>You can ask to access or correct your personal information. Depending on how your data is used, you may also have rights to erasure, restriction, objection or portability. You can raise a concern with the <a href="https://ico.org.uk/make-a-complaint/data-protection-complaints/">Information Commissioner’s Office</a>.</p>
   ${accountLink}`));
 }
-function terms(){return section('Membership',card('<h3>Membership eligibility</h3><p>You must be 16 or older to use member areas of ravnsouth, including Repbook and Arena.</p><h3>Repbook and Arena</h3><p>A free account lets you share posts and enter challenges. Only upload media you have permission to share. Respect other members and their privacy.</p><p>Training and nutrition subscriptions are coming soon.</p>'+btn('/disclaimer','Site disclaimer',true)))}
+function terms(){return section('Membership',card('<h3>Membership eligibility</h3><p>You must be 16 or older to use member areas of ravnsouth, including Repbook and Arena. We may restrict accounts while we review credible age concerns. You can appeal through the Contact page.</p><h3>Repbook and Arena</h3><p>A free account lets you share posts and enter challenges. Only upload media you have permission to share. Respect other members and their privacy.</p><p>Training and nutrition subscriptions are coming soon.</p>'+btn('/disclaimer','Site disclaimer',true)))}
 function notFound(){return pageHero('PAGE NOT FOUND','LET’S FIND YOUR WAY BACK.','The page you asked for is not part of this build.')+section('KEEP EXPLORING',card(`<h3>YOUR JOURNEY CONTINUES</h3>${btn('/','Home')}`))}
 
 function stories(){return pageHero('MEMBER STORIES','PROGRESS DESERVES TO BE SEEN.','Share a short update about the steps that matter to you.')+section('YOUR STORIES',`${memberNotice()}<div class="grid cols2">${card(`<h3>SHARE A STORY</h3><label class="field"><span>Today’s story</span><textarea id="storyText" maxlength="300" rows="4" placeholder="A small win, a setback you learned from, or something you’re proud of..."></textarea></label><button class="btn" data-action="story">Add story</button><p class="mini">Visible only on this device during the demo; not posted to other members.</p>`)}${card(`<h3>STORYBOARD</h3>${s.stories.length?s.stories.slice(0,12).map(x=>`<div class="list-row"><div><span class="eyebrow">${esc(x.name)}</span><p>${esc(x.text)}</p><small>${new Date(x.at).toLocaleDateString('en-GB')}</small></div></div>`).join(''):'<p>Your first story will appear here.</p>'}`)}</div>`)}

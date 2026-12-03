@@ -8,7 +8,7 @@
     const route=path();
     const forgot=route==='/forgot-password';
     const auth=recovering||forgot||route==='/signup'||route==='/login';
-    if(route==='/privacy' || route==='/terms' || (ready && account && !auth && route!=='/')){
+    if(route==='/contact' || route==='/privacy' || route==='/terms' || (ready && account && !auth && route!=='/')){
       document.body.classList.remove('gateway-active');
       previousRender();
       return;
@@ -47,7 +47,7 @@
     if(welcome&&community.referral&&route==='/repbook/challenges/'+community.referral.target_challenge){
       body='<h1 class="welcome-title">Arena Challenge</h1><p class="welcome-copy">Join ravnsouth free to watch the challenge, give Reps or post your own entry.</p><nav><a class="gate-primary" href="#/signup">Sign up free</a><a class="gate-secondary" href="#/login">Log in</a></nav>';
     }
-    document.getElementById('app').innerHTML=`<main class="gate${welcome?' gate-welcome':''}">${auth?pageBack(forgot&&!recovering?'/login':'/'):''}<section class="gate-brand"><img src="./assets/ravn-angular-logo.png" alt="ravnsouth">${body}</section>${!auth&&ready&&!issue&&!awaitingConfirmation?'<section class="gate-community"><a class="gate-book" href="#/repbook"><span><img class="repbook-app-symbol" src="./assets/repbook-app-symbol.svg" alt=""></span><strong>Repbook</strong></a>'+(account?'':'<a class="gate-book gate-arena" href="#/arena"><strong>Arena</strong></a>')+'</section>':''}</main>`;
+    document.getElementById('app').innerHTML=`<main class="gate${welcome?' gate-welcome':''}">${auth?pageBack(forgot&&!recovering?'/login':'/'):''}<section class="gate-brand"><img src="./assets/ravn-angular-logo.png" alt="ravnsouth">${body}<p class="mini"><a href="#/contact">Safety reports and appeals</a></p></section>${!auth&&ready&&!issue&&!awaitingConfirmation?'<section class="gate-community"><a class="gate-book" href="#/repbook"><span><img class="repbook-app-symbol" src="./assets/repbook-app-symbol.svg" alt=""></span><strong>Repbook</strong></a>'+(account?'':'<a class="gate-book gate-arena" href="#/arena"><strong>Arena</strong></a>')+'</section>':''}</main>`;
   };
   async function session(user){
     if(!awaitingConfirmation && user?.id===account?.id && ready && !issue)return;
