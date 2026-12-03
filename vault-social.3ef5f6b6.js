@@ -195,7 +195,7 @@ function commentRecord(row,me){
 }
 window.loadCommunity=async()=>{
  const version=++feedVersion,me=community.identity(),live=await community.snapshot();
- const views=await community.reelViews(live.posts.filter(post=>post.kind==='reel').map(post=>post.id)).catch(()=>null);
+ const views=await community.reelViews(live.posts.map(post=>post.id)).catch(()=>null);
  if(version!==feedVersion||community.identity()!==me)return;
  if(views){
   reelViewCounts.clear();
@@ -271,7 +271,7 @@ arenaTrophyData=()=>{
 };
 function repTotal(count){return count+' '+(count===1?'Rep':'Reps')}
 function reelViewLabel(count){
- return count===undefined?'Views unavailable':metricNumber.format(count)+(count===1?' view':' views');
+ return count===undefined?'—':metricNumber.format(count);
 }
 async function refreshReelViewCount(id){
  const [row]=await community.reelViews([id]);
@@ -344,7 +344,7 @@ journalLeaderboard=()=>{
 };
 const photoButton=(size='')=>`<button type="button" class="vs-photo-button ${size}" data-vs="edit-profile" aria-label="Edit profile" title="Edit profile">${portrait('me',size)}<span class="vs-photo-edit" aria-hidden="true">+</span></button>`;
 const glyphs={
- views:'<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',
+ views:'<g fill="currentColor" stroke="none"><path d="M.3 19.6 7.8 11l-4.7 1.3C8.5 6 15 4.1 20.1 7.8c2 1.3 3.2 3.1 3.5 5.6-1.7-1.6-3.5-2.3-5.7-2.4l2.1-1.2c-4-.4-7.8-1.8-11.3.5l2.5-.2z"/><path d="M10.5 11c2.2-1.5 4.7-1 7.1.3-2.2 3.5-5.6 3.6-7.1-.3Zm2.6-.2a1.3 1.3 0 1 0 2.5.5z" fill-rule="evenodd"/></g>',
  comment:'<path d="M3 19.5 4.8 15.9A5 5 0 0 1 3 12V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v4a5 5 0 0 1-5 5H8z M6.5 10.5h3.2l1.5-2.9 2 5.3 1.5-2.4h2.8"/>',
  reply:'<path d="m9 5-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2"/>',
  share:'<path d="M12 3v12 M8.5 6.5 12 3l3.5 3.5 M4.5 13v6a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6 M2 14.5v4 M22 14.5v4"/>',
@@ -507,7 +507,7 @@ function openMediaViewer(item, feedItems=null){
   ${postActions(item,'story-tools')}`,'View '+type);
  if(type==='story'||type==='reel'){
   dialog.dataset.mediaDeadline=item.at+DAY;
-  if(type==='story'&&item.author!=='me')community.view(id).catch(error=>console.warn('View recording failed',error.message));
+  if(type==='story'&&item.author!=='me')community.view(id).then(()=>refreshReelViewCount(id)).catch(error=>console.warn('View recording failed',error.message));
   if(type==='reel'&&(item.author==='me'||!reelViewCounts.has(id)))refreshReelViewCount(id).catch(error=>console.warn('View count unavailable',error.message));
  }
  dialog.classList.add('story-player');
@@ -910,7 +910,7 @@ function postActions(item,extraClass=''){
   ${repControl(item)}
   <button type="button" class="rep-post-action" data-vs="comment" data-id="${id}" aria-label="${commentLabel(comments)}" data-comment-hold title="Hold to see who commented" aria-keyshortcuts="ArrowDown" aria-haspopup="dialog">${icon('comment')}<span data-comment-count aria-hidden="true">${comments||''}</span></button>
   <button type="button" class="rep-post-action" data-vs="share" data-id="${id}" aria-label="Share ${type}" title="Share">${icon('share')}</button>
-  ${item.type==='reel'?`<span class="rep-view-count">${icon('views')}<span data-reel-views="${id}">${reelViewLabel(reelViewCounts.get(item.id))}</span></span>`:''}
+  <span class="rep-view-count" title="Views"><span class="visually-hidden">Views </span>${icon('views')}<span data-reel-views="${id}">${reelViewLabel(reelViewCounts.get(item.id))}</span></span>
  </div>`;
 }
 let hold=null,heldButton=null;
@@ -1351,7 +1351,25 @@ async function loadTile(el){
    el.insertAdjacentHTML('afterend','<p class="mini" data-media-error>This upload is unavailable on this device.</p>');
  }
 }
-function hydrate(){document.querySelectorAll('[data-media]').forEach(loadTile)}
+const seenFeedPosts=new Set();
+const feedViewObserver=new IntersectionObserver(entries=>{
+ for(const entry of entries){
+  if(entry.intersectionRatio<0.5)continue;
+  const card=entry.target;
+  const id=card.querySelector('[data-reel-views]')?.dataset.reelViews;
+  const item=data.posts.find(post=>post.id===id);
+  if(!item||item.type==='reel'||item.type==='story'||item.author==='me')continue;
+  feedViewObserver.unobserve(card);
+  const key=community.identity()+'-'+id;
+  if(seenFeedPosts.has(key))continue;
+  seenFeedPosts.add(key);
+  community.view(id).then(()=>refreshReelViewCount(id)).catch(()=>seenFeedPosts.delete(key));
+ }
+},{threshold:0.5});
+function hydrate(){
+ feedViewObserver.disconnect();
+ document.querySelectorAll('article [data-reel-views]').forEach(label=>feedViewObserver.observe(label.closest('article')));
+ document.querySelectorAll('[data-media]').forEach(loadTile)}
 function mediaLimits(kind='post') {
  return kind==='story'?{videoMB:25,seconds:60}:{videoMB:25,seconds:180};
 }
