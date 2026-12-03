@@ -1,12 +1,14 @@
 (() => {
   const previousRender=render;
   let account=null, ready=false, issue='', destination='/repbook',generation=0;
+  let awaitingConfirmation=null;
+  const ageField='<label style="display:flex;align-items:center;gap:.65rem"><input style="width:1.2rem;height:1.2rem;flex:none" type="checkbox" name="ageConfirmation" required> I confirm that I am 16 or older.</label>';
   let recovering = recoveryRedirect;
   render=function(){
     const route=path();
     const forgot=route==='/forgot-password';
     const auth=recovering||forgot||route==='/signup'||route==='/login';
-    if(route==='/privacy' || (ready && account && !auth && route!=='/')){
+    if(route==='/privacy' || route==='/terms' || (ready && account && !auth && route!=='/')){
       document.body.classList.remove('gateway-active');
       previousRender();
       return;
@@ -18,11 +20,11 @@
     document.body.classList.remove('repbook-social','arena-active');
     document.body.classList.add('gateway-active');
     const signup=route==='/signup';
-    const welcome=ready&&!issue&&!account&&!auth;
+    const welcome=ready&&!issue&&!account&&!awaitingConfirmation&&!auth;
     let body;
     if(issue)body='<p role="alert">'+esc(issue)+'</p><button class="gate-primary" data-retry>Try again</button>';
     else if(!ready)body='<p role="status">Opening ravnsouth…</p>';
-    else if(recovering && account)body=`<form class="gate-form" id="new-password-form"><h1>Set a new password</h1>
+    else if(recovering && (account || awaitingConfirmation))body=`<form class="gate-form" id="new-password-form"><h1>Set a new password</h1>
       <label>New password<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
       <label>Confirm password<input name="repeat" type="password" autocomplete="new-password" required></label>
       <p role="status"></p><button class="gate-primary">Save new password</button></form>`;
@@ -30,12 +32,14 @@
       <p class="mini"><a href="#/privacy">Privacy notice</a></p>
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
       <p role="status">${recovering?'Open a fresh recovery link to continue.':''}</p><button class="gate-primary">Send reset link</button></form>`;
+    else if(awaitingConfirmation)body=`<form class="gate-form" id="age-confirmation-form"><h1>Confirm your age</h1><p>You must be 16 or older to use ravnsouth, including Repbook and Arena.</p>${ageField}<p role="status"></p><button class="gate-primary">Continue</button><button type="button" class="gate-secondary" data-logout>Log out</button></form>`;
     else if(account)body='<nav><a class="gate-primary" style="width:min(100%, 15rem)" href="#/home">Enter site</a></nav>';
     else if(auth)body=`<form class="gate-form" id="gateway-form"><h1>${signup?'Join ravnsouth':'Log in'}</h1>
       <p class="mini"><a href="#/privacy">Privacy notice</a></p>
       ${signup?'<label>Display name<input name="displayName" required minlength="2" maxlength="45" autocomplete="nickname"></label>':''}
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
       <label>Password<input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" ${signup?'minlength="8"':''} required></label>
+      ${signup?ageField:''}
       <p role="status" id="gate-status"></p><button class="gate-primary">${signup?'Create free account':'Log in'}</button>
       ${signup?'':'<a href="#/forgot-password">Forgot password?</a>'}
       <a href="#/${signup?'login':'signup'}">${signup?'Already a member? Log in':'Create a free account'}</a></form>`;
@@ -43,14 +47,20 @@
     if(welcome&&community.referral&&route==='/repbook/challenges/'+community.referral.target_challenge){
       body='<h1 class="welcome-title">Arena Challenge</h1><p class="welcome-copy">Join ravnsouth free to watch the challenge, give Reps or post your own entry.</p><nav><a class="gate-primary" href="#/signup">Sign up free</a><a class="gate-secondary" href="#/login">Log in</a></nav>';
     }
-    document.getElementById('app').innerHTML=`<main class="gate${welcome?' gate-welcome':''}">${auth?pageBack(forgot&&!recovering?'/login':'/'):''}<section class="gate-brand"><img src="./assets/ravn-angular-logo.png" alt="ravnsouth">${body}</section>${!auth&&ready&&!issue?'<section class="gate-community"><a class="gate-book" href="#/repbook"><span><img class="repbook-app-symbol" src="./assets/repbook-app-symbol.svg" alt=""></span><strong>Repbook</strong></a>'+(account?'':'<a class="gate-book gate-arena" href="#/arena"><strong>Arena</strong></a>')+'</section>':''}</main>`;
+    document.getElementById('app').innerHTML=`<main class="gate${welcome?' gate-welcome':''}">${auth?pageBack(forgot&&!recovering?'/login':'/'):''}<section class="gate-brand"><img src="./assets/ravn-angular-logo.png" alt="ravnsouth">${body}</section>${!auth&&ready&&!issue&&!awaitingConfirmation?'<section class="gate-community"><a class="gate-book" href="#/repbook"><span><img class="repbook-app-symbol" src="./assets/repbook-app-symbol.svg" alt=""></span><strong>Repbook</strong></a>'+(account?'':'<a class="gate-book gate-arena" href="#/arena"><strong>Arena</strong></a>')+'</section>':''}</main>`;
   };
   async function session(user){
-    if(user?.id===account?.id && ready && !issue)return;
+    if(!awaitingConfirmation && user?.id===account?.id && ready && !issue)return;
     const ticket=++generation;
-    account=null;ready=false;issue='';community.clear();
+    account=null;awaitingConfirmation=null;ready=false;issue='';community.clear();
     s=structuredClone(defaults);render();
     try{
+      if(user && user.user_metadata?.age_16_plus_declared!==true){
+        awaitingConfirmation=user;
+        ready=true;
+        render();
+        return;
+      }
       if(user){
         const referredChallenge=await community.prepare(user);
         if(ticket!==generation)return;
@@ -78,6 +88,20 @@
   });
   document.addEventListener('submit',async event=>{
     const form=event.target;
+    if(form.id==='age-confirmation-form'){
+      event.preventDefault();
+      if(!awaitingConfirmation || !form.elements.ageConfirmation.checked)return;
+      const button=form.querySelector('button');
+      if(button.disabled)return;
+      button.disabled=true;
+      try{
+        const {data,error}=await community.client.auth.updateUser({data:{age_16_plus_declared:true}});
+        if(error)throw error;
+        await session(data.user);
+      }catch(error){form.querySelector('[role=status]').textContent=error.message}
+      finally{button.disabled=false}
+      return;
+    }
     if(form.id==='reset-request' || form.id==='new-password-form'){
       event.preventDefault();
       const button=form.querySelector('button');
@@ -109,6 +133,10 @@
       const name=form.elements.displayName?.value.trim();
       if(signup&&name.length<2)throw Error('Enter at least two characters for your display name.');
       const metadata={display_name:name};
+      if(signup){
+        if(!form.elements.ageConfirmation.checked)throw Error('Confirm that you are 16 or older to join.');
+        metadata.age_16_plus_declared=true;
+      }
       if(signup&&community.referral)metadata.arena_referral=community.referral.link;
       const {error,data}=signup?await community.client.auth.signUp({...credentials,options:{data:metadata,emailRedirectTo:location.origin+'/'}}):await community.client.auth.signInWithPassword(credentials);
       if(error)throw error;
