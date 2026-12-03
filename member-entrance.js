@@ -1,12 +1,13 @@
 (() => {
   const previousRender=render;
   let account=null, ready=false, issue='', destination='/repbook',generation=0;
+  let ageCheckPending = false;
   let recovering = recoveryRedirect;
   render=function(){
     const route=path();
     const forgot=route==='/forgot-password';
     const auth=recovering||forgot||route==='/signup'||route==='/login';
-    if(route==='/privacy' || (ready && account && !auth && route!=='/')){
+    if(route==='/privacy' || route==='/terms' || (ready && account && !ageCheckPending && !auth && route!=='/')){
       document.body.classList.remove('gateway-active');
       previousRender();
       return;
@@ -18,7 +19,7 @@
     document.body.classList.remove('repbook-social','arena-active');
     document.body.classList.add('gateway-active');
     const signup=route==='/signup';
-    const welcome=ready&&!issue&&!account&&!auth;
+    const welcome=ready&&!issue&&!account&&!ageCheckPending&&!auth;
     let body;
     if(issue)body='<p role="alert">'+esc(issue)+'</p><button class="gate-primary" data-retry>Try again</button>';
     else if(!ready)body='<p role="status">Opening ravnsouth…</p>';
@@ -30,28 +31,39 @@
       <p class="mini"><a href="#/privacy">Privacy notice</a></p>
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
       <p role="status">${recovering?'Open a fresh recovery link to continue.':''}</p><button class="gate-primary">Send reset link</button></form>`;
+    else if(ageCheckPending)body='<h1>Confirm your age</h1><p>You must be 16 or older to access ravnsouth, including Repbook and Arena.</p><p>Your account is awaiting an age check. For help or to query a decision, contact <a href="mailto:info@ravnsouth.com">info@ravnsouth.com</a>. Please keep identity documents out of email.</p><button class="gate-primary" data-retry>Check access again</button><button class="gate-secondary" data-logout>Log out</button>';
     else if(account)body='<nav><a class="gate-primary" style="width:min(100%, 15rem)" href="#/home">Enter site</a></nav>';
     else if(auth)body=`<form class="gate-form" id="gateway-form"><h1>${signup?'Join ravnsouth':'Log in'}</h1>
       <p class="mini"><a href="#/privacy">Privacy notice</a></p>
-      ${signup?'<label>Display name<input name="displayName" required minlength="2" maxlength="45" autocomplete="nickname"></label>':''}
+      ${signup?'<p>You must be 16 or older to join ravnsouth, including Repbook and Arena. <a href="#/terms">Membership terms</a></p><label>Display name<input name="displayName" required minlength="2" maxlength="45" autocomplete="nickname"></label>':''}
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
       <label>Password<input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" ${signup?'minlength="8"':''} required></label>
       <p role="status" id="gate-status"></p><button class="gate-primary">${signup?'Create free account':'Log in'}</button>
       ${signup?'':'<a href="#/forgot-password">Forgot password?</a>'}
       <a href="#/${signup?'login':'signup'}">${signup?'Already a member? Log in':'Create a free account'}</a></form>`;
-    else body='<h1 class="welcome-title">Welcome to Ravnsouth</h1><p class="welcome-copy">Start your fitness journey at your own pace. Track your progress in your private Journal, share your wins in Repbook and take on challenges in Arena. Earn badges and trophies as you reach new milestones.</p><nav><a class="gate-primary" href="#/signup">Sign up free</a><a class="gate-secondary" href="#/login">Log in</a></nav>';
+    else body='<h1 class="welcome-title">Welcome to Ravnsouth</h1><p class="welcome-copy">A fitness community for people aged 16 and over. Track your progress in your private Journal, share your wins in Repbook and take on challenges in Arena. Earn badges and trophies as you reach new milestones.</p><nav><a class="gate-primary" href="#/signup">Sign up free</a><a class="gate-secondary" href="#/login">Log in</a></nav>';
     if(welcome&&community.referral&&route==='/repbook/challenges/'+community.referral.target_challenge){
-      body='<h1 class="welcome-title">Arena Challenge</h1><p class="welcome-copy">Join ravnsouth free to watch the challenge, give Reps or post your own entry.</p><nav><a class="gate-primary" href="#/signup">Sign up free</a><a class="gate-secondary" href="#/login">Log in</a></nav>';
+      body='<h1 class="welcome-title">Arena Challenge</h1><p class="welcome-copy">Members aged 16 and over can join ravnsouth free to watch the challenge, give Reps or post your own entry.</p><nav><a class="gate-primary" href="#/signup">Sign up free</a><a class="gate-secondary" href="#/login">Log in</a></nav>';
     }
-    document.getElementById('app').innerHTML=`<main class="gate${welcome?' gate-welcome':''}">${auth?pageBack(forgot&&!recovering?'/login':'/'):''}<section class="gate-brand"><img src="./assets/ravn-angular-logo.png" alt="ravnsouth">${body}</section>${!auth&&ready&&!issue?'<section class="gate-community"><a class="gate-book" href="#/repbook"><span><img class="repbook-app-symbol" src="./assets/repbook-app-symbol.svg" alt=""></span><strong>Repbook</strong></a>'+(account?'':'<a class="gate-book gate-arena" href="#/arena"><strong>Arena</strong></a>')+'</section>':''}</main>`;
+    document.getElementById('app').innerHTML=`<main class="gate${welcome?' gate-welcome':''}">${auth?pageBack(forgot&&!recovering?'/login':'/'):''}<section class="gate-brand"><img src="./assets/ravn-angular-logo.png" alt="ravnsouth">${body}</section>${!auth&&ready&&!issue&&!ageCheckPending?'<section class="gate-community"><a class="gate-book" href="#/repbook"><span><img class="repbook-app-symbol" src="./assets/repbook-app-symbol.svg" alt=""></span><strong>Repbook</strong></a>'+(account?'':'<a class="gate-book gate-arena" href="#/arena"><strong>Arena</strong></a>')+'</section>':''}</main>`;
   };
   async function session(user){
-    if(user?.id===account?.id && ready && !issue)return;
+    if(!ageCheckPending && user?.id===account?.id && ready && !issue)return;
     const ticket=++generation;
-    account=null;ready=false;issue='';community.clear();
+    account=null;ageCheckPending=false;ready=false;issue='';community.clear();
     s=structuredClone(defaults);render();
     try{
       if(user){
+        const {data:eligible,error}=await community.client.rpc('my_membership_age_verified');
+        if(ticket!==generation)return;
+        if(error)throw new Error('We could not check your membership access. Please try again.');
+        if(eligible!==true){
+          ageCheckPending=true;
+          ready=true;
+          if(recovering)account=user;
+          render();
+          return;
+        }
         const referredChallenge=await community.prepare(user);
         if(ticket!==generation)return;
         if(referredChallenge&&destination==='/repbook')destination='/repbook/challenges/'+referredChallenge;
