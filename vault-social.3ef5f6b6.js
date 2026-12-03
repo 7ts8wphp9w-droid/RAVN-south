@@ -505,6 +505,9 @@ function openMediaViewer(item, feedItems=null){
   ${item.arenaMode&&!item.reply&&!results.has(id)&&!tagMatches.has(id)&&(item.arenaMode!=='tag'||item.tags.includes(community.identity()))?'<button class="btn" data-vs="respond" data-id="'+esc(id)+'">Enter challenge</button>':''}
   ${item.arenaMode&&!item.reply?data.posts.filter(x=>x.reply===id).map(x=>previewTile(x,'Entry by '+member(x.author).name+' · '+repTotal(likeCounts.get(x.id)||0))).join(''):''}
   ${postActions(item,'story-tools')}`,'View '+type);
+ if(type==='post'&&item.author!=='me'&&data.posts.some(post=>post.id===id)){
+  community.view(id).then(()=>refreshReelViewCount(id)).catch(error=>console.warn('View recording failed',error.message));
+ }
  if(type==='story'||type==='reel'){
   dialog.dataset.mediaDeadline=item.at+DAY;
   if(type==='story'&&item.author!=='me')community.view(id).then(()=>refreshReelViewCount(id)).catch(error=>console.warn('View recording failed',error.message));
@@ -1355,11 +1358,11 @@ const seenFeedPosts=new Set();
 const feedViewObserver=new IntersectionObserver(entries=>{
  for(const entry of entries){
   if(entry.intersectionRatio<0.5)continue;
-  const card=entry.target;
-  const id=card.querySelector('[data-reel-views]')?.dataset.reelViews;
+  const label=entry.target;
+  const id=label.dataset.reelViews;
   const item=data.posts.find(post=>post.id===id);
   if(!item||item.type==='reel'||item.type==='story'||item.author==='me')continue;
-  feedViewObserver.unobserve(card);
+  feedViewObserver.unobserve(label);
   const key=community.identity()+'-'+id;
   if(seenFeedPosts.has(key))continue;
   seenFeedPosts.add(key);
@@ -1368,7 +1371,7 @@ const feedViewObserver=new IntersectionObserver(entries=>{
 },{threshold:0.5});
 function hydrate(){
  feedViewObserver.disconnect();
- document.querySelectorAll('article [data-reel-views]').forEach(label=>feedViewObserver.observe(label.closest('article')));
+ document.querySelectorAll('article [data-reel-views]').forEach(label=>feedViewObserver.observe(label));
  document.querySelectorAll('[data-media]').forEach(loadTile)}
 function mediaLimits(kind='post') {
  return kind==='story'?{videoMB:25,seconds:60}:{videoMB:25,seconds:180};
