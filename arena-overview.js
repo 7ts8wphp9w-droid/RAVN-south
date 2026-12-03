@@ -8,7 +8,7 @@ function memberAchievements(includeInput=true) {
   picture: `<a href="#/profile" class="arena-profile-initial" aria-label="Edit profile">${esc(s.name.slice(0, 1))}</a>`
  };
  return `<section class="arena-member-card" aria-labelledby="arena-member-title">
-  <div class="arena-member-heading"><h2 id="arena-member-title">YOUR PROFILE</h2><a href="#/profile">Edit profile</a></div>
+  <div class="arena-member-heading"><h2 id="arena-member-title">YOUR PROFILE</h2></div>
   <div class="arena-member-identity">${profile.picture}<div><h3>${esc(profile.name)}</h3><p>${esc(profile.bio || 'Every step counts. Keep building your consistency.')}</p></div></div>
   ${includeInput?'<input id="vs-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="Choose profile picture">':''}
   ${awardGallery({showHiddenHonours:path()==='/repbook/challenges'})}
