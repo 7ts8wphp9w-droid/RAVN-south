@@ -347,7 +347,7 @@ const glyphs={
  views:'<g fill="currentColor" stroke="none"><path d="M.3 19.6 7.8 11l-4.7 1.3C8.5 6 15 4.1 20.1 7.8c2 1.3 3.2 3.1 3.5 5.6-1.7-1.6-3.5-2.3-5.7-2.4l2.1-1.2c-4-.4-7.8-1.8-11.3.5l2.5-.2z"/><path d="M10.5 11c2.2-1.5 4.7-1 7.1.3-2.2 3.5-5.6 3.6-7.1-.3Zm2.6-.2a1.3 1.3 0 1 0 2.5.5z" fill-rule="evenodd"/></g>',
  comment:'<path d="M3 19.5 4.8 15.9A5 5 0 0 1 3 12V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v4a5 5 0 0 1-5 5H8z M6.5 10.5h3.2l1.5-2.9 2 5.3 1.5-2.4h2.8"/>',
  reply:'<path d="m9 5-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2"/>',
- share:'<path d="M12 3v12 M8.5 6.5 12 3l3.5 3.5 M4.5 13v6a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6 M2 14.5v4 M22 14.5v4"/>',
+ share:'<path d="M2 19c3-6 6-10 12-11V4l8 6-8 6v-4c-3 .5-5 2-7 4l1-3c-2 1-4 3-6 6Z"/>',
  journal:'<path d="M7 3h13v18H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm0 0v18m4-12h5m-5 4h5"/>',
  gym:'<path d="M3 21h18 M4 21V4h16v17 M10 21v-5h4v5 M7 9h10 M8.5 7v4 M15.5 7v4"/>',
  filmReel:'<circle cx="11" cy="11" r="9"/><circle cx="11" cy="6.6" r="1.45"/><circle cx="6.6" cy="11" r="1.45"/><circle cx="15.4" cy="11" r="1.45"/><circle cx="11" cy="15.4" r="1.45"/><circle cx="11" cy="11" r=".6" fill="currentColor" stroke="none"/><path d="M11 20h7.5a3.5 3.5 0 0 0 3.5-3.5"/>',
