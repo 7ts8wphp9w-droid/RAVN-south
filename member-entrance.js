@@ -52,7 +52,7 @@
   async function session(user){
     if(!awaitingConfirmation && user?.id===account?.id && ready && !issue)return;
     const ticket=++generation;
-    account=null;awaitingConfirmation=null;ready=false;issue='';community.clear();
+    account=null;awaitingConfirmation=null;ready=false;issue='';community.clear();premiumSandbox.reset();
     s=structuredClone(defaults);render();
     try{
       if(user && user.user_metadata?.age_16_plus_declared!==true){
@@ -76,7 +76,7 @@
       ready=true;
       if(account && !recovering && (['/signup','/login'].includes(path())||!location.hash.startsWith('#/')))navto(destination);
     }catch(e){if(ticket===generation)issue=e.message}
-    if(ticket===generation)render();
+    if(ticket===generation){render();if(account && premiumSandbox.enabled())void premiumSandbox.refresh()}
   }
   save=()=>{if(account)localStorage.setItem('ravn-member-'+account.id,JSON.stringify(s))};
   document.addEventListener('click',async event=>{

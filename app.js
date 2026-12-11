@@ -115,6 +115,7 @@ function profileProgress(){
 }
 
 function membership(){
+ if(premiumSandbox.enabled())return section('MEMBERSHIP',premiumSandbox.panel());
  return section('MEMBERSHIP',card(`<h3>Training &amp; Nutrition</h3><div class="price">Coming soon</div><p>All nutrition plans and training programmes. Advanced training also requires earned progress.</p><small>Subscriptions are coming soon.</small>`))+
  section('FREE WITH YOUR ACCOUNT',card(`<p>Share stories and reels in Repbook, or enter reel and tag challenges in Arena.</p>${btn('/repbook','Open Repbook',true)} ${btn('/repbook/challenges','Enter Arena',true)}`));
 }
