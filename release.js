@@ -1,0 +1,1 @@
+window.ravnRelease = "0.2.0 Beta";
