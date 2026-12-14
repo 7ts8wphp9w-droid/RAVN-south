@@ -913,7 +913,7 @@ function postActions(item,extraClass=''){
   ${repControl(item)}
   <button type="button" class="rep-post-action" data-vs="comment" data-id="${id}" aria-label="${commentLabel(comments)}" data-comment-hold title="Hold to see who commented" aria-keyshortcuts="ArrowDown" aria-haspopup="dialog">${icon('comment')}<span data-comment-count aria-hidden="true">${comments||''}</span></button>
   <button type="button" class="rep-post-action" data-vs="share" data-id="${id}" aria-label="Share ${type}" title="Share">${icon('share')}</button>
-  <span class="rep-view-count" title="Views"><span class="visually-hidden">Views </span>${icon('views')}<span data-reel-views="${id}">${reelViewLabel(reelViewCounts.get(item.id))}</span></span>
+  <${item.author==='me'?'button type="button" style="background:transparent;border:none;padding:0;cursor:pointer;min-height:40px" aria-haspopup="dialog" data-viewers="'+id+'" title="See who viewed"':'span title="Views"'} class="rep-view-count"><span class="visually-hidden">Views </span>${icon('views')}<span data-reel-views="${id}">${reelViewLabel(reelViewCounts.get(item.id))}</span></${item.author==='me'?'button':'span'}>
  </div>`;
 }
 let hold=null,heldButton=null;
@@ -948,7 +948,14 @@ document.addEventListener('keydown',event=>{
   event.preventDefault();event.stopPropagation();showParticipantList(button.dataset.id,button);
  }
 },true);
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-viewers]');
+ if(!button)return;
+ event.stopPropagation();
+ showParticipantList(button.dataset.viewers,button);
+},true);
 function showParticipantList(id,button){
+ const views=button.hasAttribute('data-viewers');
  if(document.querySelector('.rep-member-list[open]'))return;
  const item=[...data.posts,...data.stories].find(post=>post.id===id);
  const comments=button.hasAttribute('data-comment-hold');
@@ -958,27 +965,50 @@ function showParticipantList(id,button){
  video?.pause();
  const list=document.createElement('dialog');
  list.className='rep-member-list';
- const title=comments?'Who commented':'Who repped this';
+ const title=views?'Who viewed this':comments?'Who commented':'Who repped this';
  list.setAttribute('aria-label',title);
  const participants=comments?[...new Set((data.storyComments[id]||[]).map(comment=>comment.author).filter(Boolean))]:reactors.get(id)||[];
- const rows=participants.map(person=>{
+ const makeRows=participants=>participants.map(person=>{
   const label=person==='me'?'You':member(person).name;
   const body=portrait(person)+'<strong>'+esc(label)+'</strong>';
   if(person!=='me'&&!people.some(p=>p.id===person))return '<li><span>'+body+'</span></li>';
   const href=person==='me'?'#/profile':'#/repbook/member/'+encodeURIComponent(person);
   return '<li><a href="'+href+'">'+body+'</a></li>';
  });
- list.innerHTML='<header><h2>'+title+'</h2><button type="button">Close</button></header>'+(rows.length?'<ul>'+rows.join('')+'</ul>':comments?'<p>No comments yet.</p>':'<p>No reps yet.</p>');
+ const rows=views?[]:makeRows(participants);
+ list.innerHTML='<header><h2>'+title+'</h2><button type="button">Close</button></header>'+(rows.length?'<ul>'+rows.join('')+'</ul>':views?'<p role="status">Loading viewers…</p>':comments?'<p>No comments yet.</p>':'<p>No reps yet.</p>');
  document.body.append(list);
  list.querySelector('button').onclick=()=>list.close();
  list.onclick=e=>{if(e.target.closest('a')){viewer?.close();list.close()}};
  list.onclose=()=>{list.remove();if(resume&&viewer?.open)video.play().catch(()=>{})};
  list.showModal();
+ function positionList(){
  const anchor=button.getBoundingClientRect();
  const bounds=list.getBoundingClientRect();
  list.style.left=Math.max(8,Math.min(anchor.left,innerWidth-bounds.width-8))+'px';
  list.style.top=(anchor.top>=bounds.height+8?anchor.top-bounds.height-6:Math.max(8,Math.min(anchor.bottom+6,innerHeight-bounds.height-8)))+'px';
  list.querySelectorAll('[data-media]').forEach(loadTile);
+ }
+ positionList();
+ if(views)loadViewers();
+ async function loadViewers(){
+  const status=list.querySelector('[role=status]');
+  try{
+   const ids=[];
+   for(let offset=0;;offset+=200){
+    const {data:page,error}=await community.client.rpc('repbook_owner_viewers',{target_post:id}).range(offset,offset+199);
+    if(!list.open)return;
+    if(error)throw error;
+    ids.push(...page.map(row=>row.viewer_id));
+    if(page.length<200)break;
+   }
+   const available=new Set(people.map(p=>p.id));
+   const entries=makeRows([...new Set(ids)].filter(person=>available.has(person)));
+   if(entries.length)status.outerHTML='<ul>'+entries.join('')+'</ul>';
+   else status.textContent=ids.length?'No viewer profiles available.':'No views yet.';
+   positionList();
+  }catch{status.textContent='Couldn’t load viewers. Close and tap the eye to retry.'}
+ }
 }
 function post(x){const p=member(x.author)||member('me');return `<article class="card vs-post"><div class="vs-post-head"><a href="#/repbook/member/${p.id}" class="vs-person">${portrait(p.id)}<span><strong>${esc(p.name)}</strong><small>${x.at?new Date(x.at).toLocaleDateString('en-GB'):'Sample member · example post'}</small></span></a>${p.id!=='me'?memberSafety.report(p.id,x.id):''}${p.id==='me'?`<button class="btn-soft small" data-vs="delete" data-id="${x.id}">${icon('trash')}Delete</button>`:`<button class="btn-outline small" data-vs="follow" data-id="${p.id}" aria-pressed="${data.following.includes(p.id)}">${icon(data.following.includes(p.id)?'check':'plus')}${data.following.includes(p.id)?'Following':'Follow'}</button>`}</div>${postContext(x)}<p class="vs-post-text" data-colour="${postColours.includes(x.colour)?x.colour:'Default'}">${mentionText(postBodyText(x))}</p>${tagLinks(x)}${feedMedia(x)}${postActions(x)}</article>`}
 function side(){return `<aside class="vs-sidebar"><article class="card"><div class="eyebrow">MAKE IT YOURS</div><h3>Your place in the Repbook</h3><p>Add a picture and a little about yourself so your profile feels like you.</p><a href="#/profile" class="btn-outline">Edit my profile</a></article><article class="card"><div class="eyebrow">EFFORT COUNTS</div><h3>Progress at your pace</h3><p>Training, nutrition and accountability build your progress. Reps and followers do not earn points.</p><a href="#/accountability" class="btn-outline">My accountability</a></article><article class="card"><h3>Meet the community</h3>${people.map(p=>`<a class="vs-person vs-member-link" href="#/repbook/member/${p.id}">${portrait(p.id)}<span><strong>${esc(p.name)}</strong><small>Member</small></span></a>`).join('')}</article></aside>`}
