@@ -117,7 +117,7 @@ function profileProgress(){
 const monthlyPlans = [
  ['jack','Coach Jack',499,30,'Training','Plan your next session, ask about technique and adapt your routine when your week changes.'],
  ['jill','Coach Jill',499,30,'Mentality','Use the Five Steps to understand what gets in the way, recover from setbacks and build habits that last.'],
- ['both','Both coaches',799,50,'Training + mentality','Switch between Jack and Jill as you need them. Save £1.99 a month compared with two individual plans, with 50 shared messages instead of 60.'],
+ ['both','Both coaches',799,50,'Training + mentality','Switch between Jack and Jill as you need them. Save £1.99 a month compared with two individual plans.'],
  ['programmes','Training &amp; Nutrition',999,0,'Self-guided','Follow structured workouts and nutrition plans at your own pace. Tick off exercises and track each session.'],
  ['premium','Premium',1499,100,'All included','Get both coaches, every nutrition plan and all training programmes as you progress. Save £2.99 a month compared with buying both plans separately.']
 ];
@@ -135,11 +135,11 @@ function membership(){
  <strong>${tag}</strong><h2>${title}</h2>
  <div><b>${monthlyPrice(amount)}</b> / month</div>
  <p>${copy}</p>
- <span>${limit?limit+' AI messages a day'+(limit>30?' shared between both coaches':''):'No AI messages'}</span>
+ <span>${limit===100?'Highest AI usage':limit===50?'More AI usage':limit?'Standard AI usage':'AI coaching not included'}</span>
  ${limit===30?`<a href="#/coach/${id}">Try ${title}’s demo →</a>`:''}
  </article>`).join('')}</div>
  <div class="rs-notes"><h2>How the plans work</h2>
- <p>Each message you send counts once. Coach replies don’t count. With a shared limit of 50, sending 20 messages to Jack leaves 30 for either coach that day.</p>
+ <p>The two-coach plan gives you more AI usage than a single coach plan. Premium gives you the most. On both plans, usage is shared between Jack and Jill.</p>
  <p>Only Training &amp; Nutrition and Premium include structured programmes. Advanced training still requires earned progress.</p>
  <p>Prices are monthly in GBP. You won’t be charged for using the demos.</p></div></section>`;
 }
