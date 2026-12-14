@@ -53,6 +53,7 @@ const premiumSandbox=(()=>{
       monthlyPlans.map(([id,title,amount])=>`<button type="button" class="btn" data-billing="checkout" data-plan="${id}" ${busy?'disabled':''}>Test ${title} · ${monthlyPrice(amount)}</button>`).join(' ')}
     <p>Finish an open checkout or wait up to 32 minutes before testing a different plan.</p>
     <button type="button" class="btn" data-billing="status" ${busy?'disabled':''}>Refresh status</button>
+    <p><a href="#/coach/jack">Test Coach Jack</a> · <a href="#/coach/jill">Test Coach Jill</a></p>
     <p><a href="/#/membership">Exit sandbox</a></p>`);
   }
   if(requested){
