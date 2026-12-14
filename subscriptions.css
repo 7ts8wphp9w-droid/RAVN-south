@@ -1,0 +1,18 @@
+.rs-plans{width:min(1000px,92%);margin:clamp(22px,5vw,64px) auto;color:#faf8ff;line-height:1.5}
+.rs-plans header{position:static;background:none;text-align:center;padding:10px 0 24px;display:block}
+.rs-plans strong{color:#d0afff;font-size:.75rem;text-transform:uppercase;letter-spacing:.13em}
+.rs-plans h1{font-size:clamp(1.85rem,5vw,3.5rem);margin:8px 0;letter-spacing:-.035em;line-height:1.13}
+.rs-plans h2{font-size:1.35rem;letter-spacing:-.02em;margin:4px 0 8px;line-height:1.2}
+.rs-plans p{color:#d6cfe1;font-size:1rem;margin:8px 0;line-height:1.55}
+.rs-free,.rs-options article{padding:clamp(18px,2.3vw,28px);border:1px solid #cab1ff45;border-radius:24px;background:linear-gradient(140deg,#382849aa,#17121ff2)}
+.rs-free{display:flex;align-items:center;gap:16px;justify-content:space-between;margin:16px 0}
+.rs-free p{max-width:640px}
+.rs-options{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.rs-options article{grid-column:span 2;display:flex;flex-direction:column;align-items:start}
+.rs-options .rs-programmes,.rs-options .rs-premium{grid-column:span 3}
+.rs-options .rs-premium{background:radial-gradient(ellipse at top right,#7445a7,#33204e 65%);border-color:#cdaaff}
+.rs-options b{font-size:2rem;letter-spacing:-.035em}
+.rs-options span{margin-top:auto;padding-top:12px;font-weight:650;color:#e6d6ff}
+.rs-plans a{display:inline-flex;align-items:center;min-height:44px;color:#ebdeff;font-weight:650;white-space:nowrap;text-decoration:underline;text-underline-offset:4px}
+.rs-notes{padding:26px 4px}
+@media(max-width:820px){.rs-options{display:flex;flex-direction:column}.rs-free{display:block}.rs-options article{gap:2px}}
