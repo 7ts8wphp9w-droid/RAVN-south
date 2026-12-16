@@ -1106,6 +1106,63 @@ function campaignURL(challenge,id){
  url.hash='/repbook/challenges/'+challenge;
  return url.href;
 }
+function reelCharts(host,rows){
+ if(!rows.length){
+  host.innerHTML='<p class="mini">Your performance charts will appear here when a reel is available.</p>';
+  return;
+ }
+ const items=[...rows].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+ const recent=items.slice(0,10).reverse();
+ const count=(r,k)=>Math.max(0,Number(r[k])||0);
+ const fmt=n=>n.toLocaleString('en-GB',{maximumFractionDigits:1});
+ const stamp=r=>new Date(r.created_at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ const label=r=>esc(analyticsTitle(r))+' · '+stamp(r);
+ const avg=k=>items.reduce((n,r)=>n+count(r,k),0)/items.length;
+ host.innerHTML=`<div class="rc-head"><strong>Recent reels</strong><select aria-label="Graph metric"><option value="views">Views</option><option value="reps">Reps</option></select></div>
+ <div data-trend></div><p class="mini">Totals per upload, oldest to newest. Tap a point for details.</p>
+ <label>Reel breakdown<select data-reel>${items.map((r,i)=>`<option value="${i}">${i+1}. ${label(r)}</option>`).join('')}</select></label>
+ <div data-detail aria-live="polite"></div>`;
+ const metric=host.querySelector('select'),picker=host.querySelector('[data-reel]');
+ function draw(){
+  const row=items[Number(picker.value)],k=metric.value;
+  const values=recent.map(r=>count(r,k)),max=Math.max(1,...values);
+  const x=i=>recent.length===1?150:16+i*268/(recent.length-1);
+  const y=v=>104-77*v/max;
+  const points=values.map((v,i)=>x(i)+','+y(v)).join(' ');
+  const peak=values.indexOf(Math.max(...values));
+  host.querySelector('[data-trend]').innerHTML=`<svg viewBox="0 0 300 124" width="100%" role="group" aria-label="${k} per reel">
+   <path d="M16 27H284M16 65H284M16 104H284" stroke="#514359"/>
+   <polyline points="${points}" stroke="#d6a5fa" stroke-width="2.5" fill="none"/>
+   ${values.map((v,i)=>`<g data-point="${recent.length-1-i}" tabindex="0" role="button" aria-label="${label(recent[i])}, ${fmt(v)} ${k}">
+    <circle cx="${x(i)}" cy="${y(v)}" r="${recent[i]===row?6:4}" fill="${recent[i]===row?'#7ef2bd':'#edd5ff'}"/>
+    <rect x="${x(i)-14}" y="0" width="28" height="123" fill="transparent"/></g>`).join('')}
+   <text x="${x(peak)}" y="16" text-anchor="${peak===0?'start':peak===values.length-1?'end':'middle'}" fill="#fff" font-size="12" pointer-events="none">${fmt(values[peak])}</text></svg>
+   <div class="rc-head mini"><span>${stamp(recent[0])}</span><span>${recent.length>1?stamp(recent.at(-1)):''}</span></div>`;
+  const views=count(row,'views'),reps=count(row,'reps');
+  function bars(key,name){
+   const value=count(row,key),mean=avg(key),scale=Math.max(value,mean,1);
+   return `<div class="rc-head"><b>${name} · ${fmt(value)}</b><span>Avg ${fmt(mean)}</span></div>
+    <div class="rc-track"><div style="width:${100*value/scale}%"></div></div>
+    <div class="rc-track"><div style="width:${100*mean/scale}%"></div></div>`;
+  }
+  host.querySelector('[data-detail]').innerHTML=`<p>${label(row)}</p>
+   <div class="rc-head"><strong>${views?fmt(100*reps/views):'—'} Reps per 100 views</strong><span>${Date.parse(row.expires_at)>Date.now()?'Live':'Ended'}</span></div>
+   ${bars('views','Views')}${bars('reps','Reps')}
+   <p class="mini">Lilac shows this reel. Mint shows the average across ${items.length} ${items.length===1?'reel':'reels'} in this report. Each pair has its own scale.</p>`;
+ }
+ metric.onchange=picker.onchange=draw;
+ function choose(e){
+  const p=e.target.closest('[data-point]');
+  if(!p)return;
+  e.preventDefault();
+  picker.value=p.dataset.point;
+  draw();
+  if(e.type==='keydown')host.querySelector('[data-point="'+picker.value+'"]').focus();
+ }
+ host.onclick=choose;
+ host.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')choose(e)};
+ draw();
+}
 async function showAnalytics(){
  const dialog=openDialog('<h2>Analytics</h2><div data-analytics-report></div><p role="status" data-analytics-status>Loading analytics…</p>','Reel and challenge analytics');
  dialog.classList.add('rep-analytics-dialog');
@@ -1127,7 +1184,7 @@ async function showAnalytics(){
   const challengesById=new Map(challenges.map(challenge=>[challenge.id,challenge]));
   const available=challenges.filter(row=>row.own&&live(row));
   report.innerHTML=`<p class="mini">${siteOwner?'Site-wide':'Your'} results from the last 30 days. Up to 100 of the most recent reels and challenges are shown in each table.</p>
-   <section><h3>Reels</h3>${metricsTable('Reel results',['Reel','Status','Views','Reps'],reels.map(row=>[
+   <section data-reel-charts></section><section><h3>Reels</h3>${metricsTable('Reel results',['Reel','Status','Views','Reps'],reels.map(row=>[
     title(row),live(row)?'Live':'Ended',format(row.views),format(row.reps)
    ]),'No reels in this period.')}</section>
    <section><h3>Arena Challenges</h3>${metricsTable('Challenge results',['Challenge','Status','Reel views','Reps','Entries'],challenges.map(row=>[
@@ -1143,6 +1200,7 @@ async function showAnalytics(){
      `${esc(row.label)}<small>${esc(analyticsTitle(challengesById.get(row.challenge_id)))}</small>`,format(row.opens),format(row.signups),format(row.views),format(row.reps),
      `<button type="button" class="btn-soft" data-copy-campaign="${esc(campaignURL(row.challenge_id,row.id))}">Copy link</button>`
     ]),'No influencer links yet.')}</section>`:''}`;
+  reelCharts(report.querySelector('[data-reel-charts]'),reels);
  }
  dialog.addEventListener('submit',async event=>{
   const form=event.target;
