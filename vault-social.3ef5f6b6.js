@@ -417,6 +417,75 @@ function alertsButton(){
  const read=readAlertKeys(),count=activityAlerts().filter(row=>!read.has(row.key)).length;
  return `<button class="rep-glass" type="button" data-vs="alerts" aria-label="Notifications, ${count} unread"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20a2 2 0 0 0 4 0"/></svg>${count?'<strong>'+count+'</strong>':''}</button>`;
 }
+// File inputs grant access only to the selected items.
+document.addEventListener('click', event=>{
+ const input=event.target;
+ if(!input.matches?.('#vs-upload,#vs-photo')||input.dataset.explained)return;
+ event.preventDefault();
+ const prompt=document.createElement('dialog');
+ prompt.className='vs-dialog';
+ prompt.setAttribute('aria-label','Media access');
+ const kind=input.id==='vs-photo'?'photo':input.accept.startsWith('video')?'video':'photo or video';
+ prompt.innerHTML='<h2>Allow Repbook to use your selected '+kind+'?</h2><p>Only the item you choose will be shared with Repbook.</p><button type="button" class="btn-outline">Choose '+kind+'</button> <button type="button" class="btn-outline">Not now</button>';
+ document.body.append(prompt);
+ prompt.onclose=()=>prompt.remove();
+ prompt.lastElementChild.onclick=()=>prompt.close();
+ prompt.querySelector('button').onclick=()=>{
+  prompt.close();
+  if(input.isConnected){input.dataset.explained='yes';input.click()}
+ };
+ prompt.showModal();
+},true);
+
+const deviceKey=()=> 'repbook-device/'+community.identity();
+function enabled(){
+ try{return window.Notification?.permission==='granted'&&localStorage.getItem(deviceKey())==='on'}catch{return false}
+}
+function deviceControls(dialog){
+ const status=dialog.querySelector('[data-device-status]');
+ const button=dialog.querySelector('[data-device-toggle]');
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const key=deviceKey();
+ function paint(){
+  button.hidden=true;
+  if(ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches){
+   status.textContent='For iPhone or iPad notifications, use Safari → Share → Add to Home Screen. Open Repbook from there and tap the bell.';
+  }else if(!window.Notification||!navigator.serviceWorker||!window.ServiceWorkerRegistration?.prototype.showNotification){
+   status.textContent='Device notifications are unavailable here. You can still check the bell.';
+  }else if(Notification.permission==='denied'){
+   status.textContent='Notifications are blocked. Allow them in your browser or device settings.';
+  }else{
+   status.textContent='Get alerts for new activity while Repbook is open and active.';
+   button.textContent=enabled()?'Turn off device alerts':'Allow notifications';
+   button.hidden=false;
+  }
+ }
+ paint();
+ button.onclick=async()=>{
+  button.disabled=true;
+  try{
+   if(enabled())localStorage.removeItem(key);
+   else{
+    const permission=await Notification.requestPermission();
+    if(permission==='granted'){
+     await navigator.serviceWorker.register('/repbook-alerts.js');
+     if(key===deviceKey())localStorage.setItem(key,'on');
+    }
+   }
+   paint();
+  }catch{status.textContent='Could not change notifications. Check device and browser settings.'}
+  finally{button.disabled=false}
+ };
+}
+async function notifyActivity(previous,key){
+ if(!previous||key!==deviceKey()||!enabled())return;
+ const read=readAlertKeys();
+ if(!activityAlerts().some(row=>!previous.has(row.key)&&!read.has(row.key)))return;
+ try{
+  const worker=await navigator.serviceWorker.getRegistration();
+  if(worker?.active&&key===deviceKey()&&enabled())await worker.showNotification('Repbook',{body:'You have new activity. Tap the bell to see it.',tag:'repbook-activity'});
+ }catch{/* In-app alerts remain available. */}
+}
 function showAlerts(){
  const rows=activityAlerts(),read=readAlertKeys();
  const list=rows.map(row=>{
@@ -426,7 +495,8 @@ function showAlerts(){
   return row.id?`<p><button class="btn-outline" data-vs="view-reel" data-id="${esc(row.id)}">${label}</button></p>`:
    `<p><a class="btn-outline" href="#/repbook/member/${esc(row.actor)}">${label}</a></p>`;
  }).join('');
- openDialog('<h2>Notifications</h2>'+(list||'<p>No notifications yet.</p>'),'Notifications');
+ const alertsDialog=openDialog('<h2>Notifications</h2><p role="status" data-device-status></p><button type="button" class="btn-outline" data-device-toggle hidden></button>'+(list||'<p>No notifications yet.</p>'),'Notifications');
+ deviceControls(alertsDialog);
  try{localStorage.setItem('repbook-alerts/'+community.identity(),JSON.stringify(rows.map(row=>row.key)))}catch{}
  document.querySelector('[data-vs="alerts"]').outerHTML=alertsButton();
 }
@@ -1664,7 +1734,10 @@ document.addEventListener('click',async e=>{
 let refreshing=false;
 async function updateFeed(){
  if(refreshing||document.hidden||!s.joined||(!path().startsWith('/repbook')&&path()!=='/profile')||document.querySelector('dialog[open],form :focus'))return;
- refreshing=true;try{await window.loadCommunity();if(!onJournal()&&!document.querySelector('dialog[open],form :focus'))render()}catch{}finally{refreshing=false}
+ refreshing=true;try{
+ const key=deviceKey(),previous=enabled()?new Set(activityAlerts().map(row=>row.key)):null;
+ await window.loadCommunity();void notifyActivity(previous,key);
+ if(!onJournal()&&!document.querySelector('dialog[open],form :focus'))render()}catch{}finally{refreshing=false}
 }
 setInterval(updateFeed,60000);
 window.addEventListener('focus',updateFeed);
