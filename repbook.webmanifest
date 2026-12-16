@@ -1,0 +1,14 @@
+{
+  "name": "Repbook",
+  "short_name": "Repbook",
+  "start_url": "/#/repbook",
+  "display": "standalone",
+  "theme_color": "#0d0a10",
+  "background_color": "#0d0a10",
+  "icons": [
+    {
+      "src": "/favicon-angular.png",
+      "type": "image/png"
+    }
+  ]
+}
