@@ -1,3 +1,15 @@
+// Programmatic focus after a tap can otherwise show a keyboard ring on iOS.
+(() => {
+  const root = document.documentElement;
+  window.addEventListener('pointerdown', () => root.setAttribute('data-pointer-focus', ''), true);
+  window.addEventListener('keydown', event => {
+    if (!event.altKey && !event.ctrlKey && !event.metaKey &&
+        /^(Tab|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown|Enter|Escape| )$/.test(event.key)) {
+      root.removeAttribute('data-pointer-focus');
+    }
+  }, true);
+})();
+
 /* Preserve reading position for local actions and browser Back/Forward. */
 (() => {
   history.scrollRestoration = 'manual';
