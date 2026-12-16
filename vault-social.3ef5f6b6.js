@@ -417,26 +417,6 @@ function alertsButton(){
  const read=readAlertKeys(),count=activityAlerts().filter(row=>!read.has(row.key)).length;
  return `<button class="rep-glass" type="button" data-vs="alerts" aria-label="Notifications, ${count} unread"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20a2 2 0 0 0 4 0"/></svg>${count?'<strong>'+count+'</strong>':''}</button>`;
 }
-// File inputs grant access only to the selected items.
-document.addEventListener('click', event=>{
- const input=event.target;
- if(!input.matches?.('#vs-upload,#vs-photo')||input.dataset.explained)return;
- event.preventDefault();
- const prompt=document.createElement('dialog');
- prompt.className='vs-dialog';
- prompt.setAttribute('aria-label','Media access');
- const kind=input.id==='vs-photo'?'photo':input.accept.startsWith('video')?'video':'photo or video';
- prompt.innerHTML='<h2>Allow Repbook to use your selected '+kind+'?</h2><p>Only the item you choose will be shared with Repbook.</p><button type="button" class="btn-outline">Choose '+kind+'</button> <button type="button" class="btn-outline">Not now</button>';
- document.body.append(prompt);
- prompt.onclose=()=>prompt.remove();
- prompt.lastElementChild.onclick=()=>prompt.close();
- prompt.querySelector('button').onclick=()=>{
-  prompt.close();
-  if(input.isConnected){input.dataset.explained='yes';input.click()}
- };
- prompt.showModal();
-},true);
-
 const deviceKey=()=> 'repbook-device/'+community.identity();
 function enabled(){
  try{return window.Notification?.permission==='granted'&&localStorage.getItem(deviceKey())==='on'}catch{return false}
@@ -501,7 +481,7 @@ function showAlerts(){
  document.querySelector('[data-vs="alerts"]').outerHTML=alertsButton();
 }
 const intro=()=>`<header class="vs-heading rep-header"><a href="#/" class="rep-brand" aria-label="RAVN South home"><img src="./assets/ravn-angular-logo.png" alt="RAVN South"></a><h1>${path()==='/repbook/challenges'?'ARENA':'REPBOOK'}</h1><div class="rep-header-actions">${alertsButton()}<a class="rep-glass" href="#/repbook/members" aria-label="Find people">${icon('search')}</a><button class="rep-glass" data-vs="create" aria-label="Create a post">${icon('plus')}</button></div></header>${navBar()}`;
-const wrap=body=>`<section class="section repbook-section"><div class="wrap vs-shell">${intro()}<input id="vs-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="Choose profile picture">${body}</div></section>`;
+const wrap=body=>`<section class="section repbook-section"><div class="wrap vs-shell">${intro()}<input id="vs-photo" type="file" accept="image/*" hidden aria-label="Choose profile picture">${body}</div></section>`;
 window.ravnArenaProfile = () => ({name:s.name,bio:data.bio,picture:profilePhotoWithLevel(photoButton('vs-large'))});
 window.ravnArenaUpload = kind => composer('reel', null, kind);
 
@@ -1309,7 +1289,7 @@ function composer(kind='post', existing=null, arenaMode=null, responseTo=null) {
     <p id="vs-error" role="alert"></p>
     <div class="rep-composer-media">
       <label class="rep-attach">${icon('photo')}<span>Add photo or video</span>
-        <input id="vs-upload" type="file" accept="${arenaMode||existing?.arenaMode?'video/mp4,video/webm,video/quicktime':'image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime'}">
+        <input id="vs-upload" type="file" accept="image/*,video/*">
       </label>
       <small data-upload-limits></small>
       ${editor.controls(existing?.effects)}
@@ -1556,7 +1536,9 @@ document.addEventListener('change',async e=>{if(e.target.id==='vs-kind'){const d
 const version=++uploadVersion;pending=null;uploadChecking=true;
 const input=e.target,error=document.getElementById('vs-error'),preview=document.getElementById('vs-media-preview'),form=input.closest('form'),button=form.querySelector('[type=submit]');
 preview.replaceChildren();error.textContent='Checking file…';button.disabled=true;
-try{const file=await validateFile(input.files[0],form.querySelector('#vs-kind').value);if(version!==uploadVersion||!input.isConnected)return;
+try{
+if(form.dataset.arenaMode&&input.files[0]?.type.startsWith('image/'))throw Error('Challenges require a video. Choose a video from your library.');
+const file=await validateFile(input.files[0],form.querySelector('#vs-kind').value);if(version!==uploadVersion||!input.isConnected)return;
 pending=file;error.textContent='';
 const el=document.createElement(file.type.startsWith('video/')?'video':'img'),url=URL.createObjectURL(file);
 el.src=url;el.className='vs-upload-preview';if(el.tagName==='VIDEO'){el.controls=true;el.playsInline=true}const stage=document.createElement('div');stage.className='rep-media-stage';stage.append(el);preview.append(stage);editor.sync(form);
