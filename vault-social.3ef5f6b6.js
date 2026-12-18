@@ -904,16 +904,19 @@ function installPlayback(dialog,item,video,feedItems){
  let recordView=item.type==='reel'&&item.author!=='me';
  const image=dialog.querySelector('.rep-media-stage > img.vs-media');
  const bar=timeline.children[position];
+ const progress=recordView&&video?measureReel(video,item.id):null;
  function tick(now){
-  if(!dialog.isConnected||!dialog.open)return;
-  if(!document.hidden&&!dialog.dataset.sharing&&!document.querySelector('.rep-member-list[open],.rep-comment-sheet[open]')){
+  if(!dialog.isConnected||!dialog.open){progress?.stop();return;}
+  const active=(!document.hidden&&!dialog.dataset.sharing&&!document.querySelector('.rep-member-list[open],.rep-comment-sheet[open]'));
+  progress?.sample(active,now-last);
+  if(active){
    elapsed+=Math.min(now-last,200);
    bar.value=video?(video.duration?video.currentTime/video.duration:0):elapsed/6000;
    const watched=video?video.currentTime>=1||(video.ended&&video.currentTime>0)
     :elapsed>=1000&&(!image||(image.complete&&image.naturalWidth>0));
    if(recordView&&watched){
     recordView=false;
-    community.view(item.id).then(()=>refreshReelViewCount(item.id))
+    community.view(item.id).then(()=>{progress?.ready();return refreshReelViewCount(item.id)})
      .catch(error=>console.warn('View recording failed',error.message));
    }
    if(video?video.ended:elapsed>=6000){elapsed=0;move(1)}
@@ -1106,7 +1109,48 @@ function campaignURL(challenge,id){
  url.hash='/repbook/challenges/'+challenge;
  return url.href;
 }
-function reelCharts(host,rows){
+function measureReel(video,id){
+ let previous=video.currentTime,ready=false,closed=false,lastSent=-1,covered=0;
+ const seen=new Uint8Array(1000);
+ function save(){
+  if(!ready||!covered||lastSent===covered||!Number.isFinite(video.duration))return;
+  const ms=Math.min(180000,Math.round(video.duration*covered));
+  lastSent=covered;
+  community.saveProgress(id,ms,Math.floor(covered/10)).catch(()=>{lastSent=-1});
+ }
+ function stop(){
+  closed=true;save();
+  window.removeEventListener('pagehide',stop);
+  document.removeEventListener('visibilitychange',visibility);
+ }
+ function visibility(){previous=video.currentTime;if(document.hidden)save()}
+ window.addEventListener('pagehide',stop);
+ document.addEventListener('visibilitychange',visibility);
+ return {
+  stop,
+  ready(){ready=true;save()},
+  sample(active,delta){
+   const start=previous,end=video.currentTime,d=video.duration;
+   previous=end;
+   if(closed||!active||video.seeking||!Number.isFinite(d)||d<=0||end<=start||
+      end-start>Math.min(0.5,delta/1000*video.playbackRate+0.05))return;
+   for(let i=Math.max(0,Math.round(start/d*1000));i<Math.min(1000,Math.round(end/d*1000));i++){
+    if(!seen[i]){seen[i]=1;covered++}
+   }
+   if((covered-lastSent)*d>=10000||covered===1000||video.ended)save();
+  }
+ };
+}
+function retentionPanel(info){
+ if(!info)return '<p class="mini">Watch time appears after three measured viewers on a video reel.</p>';
+ return `<h3>Audience retention</h3><strong>${Number(info.seconds)}s average watched</strong>
+ <p class="mini">Based on the most complete play from each of ${Number(info.viewers)} measured viewers. Repeat sections count once.</p>
+ ${[25,50,75,95].map((level,i)=>{
+ const pct=Math.round(100*info['q'+(i+1)]/info.viewers);
+ return `<div class="rc-head"><b>Watched ≥ ${level}%</b><span>${pct}% of viewers</span></div><div class="rc-track"><div style="width:${pct}%"></div></div>`;
+ }).join('')}`;
+}
+function reelCharts(host,rows,retention){
  if(!rows.length){
   host.innerHTML='<p class="mini">Your performance charts will appear here when a reel is available.</p>';
   return;
@@ -1148,7 +1192,7 @@ function reelCharts(host,rows){
   host.querySelector('[data-detail]').innerHTML=`<p>${label(row)}</p>
    <div class="rc-head"><strong>${views?fmt(100*reps/views):'—'} Reps per 100 views</strong><span>${Date.parse(row.expires_at)>Date.now()?'Live':'Ended'}</span></div>
    ${bars('views','Views')}${bars('reps','Reps')}
-   <p class="mini">Lilac shows this reel. Mint shows the average across ${items.length} ${items.length===1?'reel':'reels'} in this report. Each pair has its own scale.</p>`;
+   <p class="mini">Lilac shows this reel. Mint shows the average across ${items.length} ${items.length===1?'reel':'reels'} in this report. Each pair has its own scale.</p>${retentionPanel(retention[row.id])}`;
  }
  metric.onchange=picker.onchange=draw;
  function choose(e){
@@ -1178,7 +1222,7 @@ async function showAnalytics(){
   return Date.parse(row.reply_deadline)>Date.now()?'Awaiting reply':'Ended';
  };
  async function load(){
-  const stats=await community.analytics();
+  const [stats,retention]=await Promise.all([community.analytics(),community.retention().catch(()=>({}))]);
   if(!dialog.open)return;
   const {reels,challenges,campaigns,site_owner:siteOwner}=stats;
   const challengesById=new Map(challenges.map(challenge=>[challenge.id,challenge]));
@@ -1200,7 +1244,7 @@ async function showAnalytics(){
      `${esc(row.label)}<small>${esc(analyticsTitle(challengesById.get(row.challenge_id)))}</small>`,format(row.opens),format(row.signups),format(row.views),format(row.reps),
      `<button type="button" class="btn-soft" data-copy-campaign="${esc(campaignURL(row.challenge_id,row.id))}">Copy link</button>`
     ]),'No influencer links yet.')}</section>`:''}`;
-  reelCharts(report.querySelector('[data-reel-charts]'),reels);
+  reelCharts(report.querySelector('[data-reel-charts]'),reels,retention||{});
  }
  dialog.addEventListener('submit',async event=>{
   const form=event.target;
