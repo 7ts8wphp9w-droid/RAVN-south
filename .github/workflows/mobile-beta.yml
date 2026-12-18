@@ -36,6 +36,7 @@ jobs:
           npx cap add ios --packagemanager SPM
           python prepare-native.py
           npx cap sync
+          python verify-release.py
       - name: Install Android SDK and compile
         working-directory: mobile/android
         run: |
@@ -81,6 +82,7 @@ jobs:
           npx cap add ios --packagemanager SPM
           python prepare-native.py
           npx cap sync
+          python verify-release.py
       - name: Compile unsigned iOS device archive
         working-directory: mobile
         run: |
