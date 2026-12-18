@@ -108,6 +108,8 @@ const community = (() => {
   return {client,identity,prepare,snapshot,upload,journalProgress,recordJournalEntry,journalEntries,reelViews,
     referral,
     recordReferralOpen:()=>referral?result(client.rpc('arena_record_campaign_open',referral)):Promise.resolve(),
+    saveProgress:(rid,ms,pct)=>result(client.rpc('save_reel_progress',{rid,ms,pct})),
+    retention:()=>result(client.rpc('reel_retention')),
     analytics:()=>result(client.rpc('repbook_analytics')),
     createCampaignLink:(id,name)=>result(client.rpc('arena_create_campaign_link',{target_challenge:id,creator_label:name})),
     ownerOverview:()=>ownerOverview,
