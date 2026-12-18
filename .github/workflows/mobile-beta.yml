@@ -1,0 +1,101 @@
+name: Ravnsouth 0.2.2 beta mobile build
+on:
+  push:
+    branches: [mobile/0.2.2-sponsors]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ravnsouth-mobile-beta-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: node tests/ravn-emoji-render.mjs
+      - name: Prepare native projects
+        working-directory: mobile
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install Pillow==13.0.0
+          npm ci
+          python stage-web.py
+          npx cap add android
+          npx cap add ios --packagemanager SPM
+          python prepare-native.py
+          npx cap sync
+          python verify-release.py
+      - name: Install Android SDK and compile
+        working-directory: mobile/android
+        run: |
+          export ANDROID_HOME="$RUNNER_TEMP/ravnsouth-android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/android-commandline.zip"
+          echo "5fdcc763663eefb86a5b8879697aa6088b041e70  $RUNNER_TEMP/android-commandline.zip" | sha1sum -c -
+          unzip -q "$RUNNER_TEMP/android-commandline.zip" -d "$RUNNER_TEMP/android-commandline"
+          mv "$RUNNER_TEMP/android-commandline/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          ./gradlew --no-daemon :app:assembleDebug :app:bundleRelease
+      - name: Save test APK and unsigned release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ravnsouth-0.2.2-b4-android
+          path: |
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            mobile/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Select Xcode 26
+        run: |
+          APP=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          test -d "$APP/Contents/Developer"
+          sudo xcode-select -s "$APP/Contents/Developer"
+      - run: xcodebuild -version && xcodebuild -showsdks
+      - name: Prepare native projects
+        working-directory: mobile
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install Pillow==13.0.0
+          npm ci
+          python stage-web.py
+          npx cap add android
+          npx cap add ios --packagemanager SPM
+          python prepare-native.py
+          npx cap sync
+          python verify-release.py
+      - name: Compile unsigned iOS device archive
+        working-directory: mobile
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$PWD/build/Ravnsouth.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+          ditto -c -k --sequesterRsrc --keepParent build/Ravnsouth.xcarchive build/Ravnsouth-0.2.2-unsigned-xcarchive.zip
+      - name: Save unsigned archive (not an installable IPA)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ravnsouth-0.2.2-b4-ios-unsigned
+          path: mobile/build/Ravnsouth-0.2.2-unsigned-xcarchive.zip
+          if-no-files-found: error
