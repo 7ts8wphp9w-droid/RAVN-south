@@ -101,6 +101,7 @@ const celebrations = (() => {
   } catch { buffers.delete(clip); return false; }
  }
  function show() {
+  if (window.repbookMessenger?.isRoute()) { close(); return; }
   if (active || !memberId) return;
   try { if (community.identity() !== memberId) return; } catch { return; }
   const key = Object.keys(counts).find(k => counts[k] > (seen[k] || 0));
