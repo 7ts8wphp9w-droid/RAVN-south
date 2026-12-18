@@ -17,6 +17,7 @@ body.dm-active main.page{padding:0!important;min-height:100dvh}
 .dm-head-actions .dm-glass{width:48px;height:48px;padding:0;border-radius:18px}
 .dm-navlink{position:relative;display:inline-grid!important;place-items:center}
 .dm-navlink .dm-wing{width:31px;height:28px;object-fit:contain;mix-blend-mode:screen}
+.rep-header-actions .dm-navlink .dm-wing{width:20px;height:20px}
 .dm-badge,.dm-count{min-width:20px;height:20px;padding:0 5px;border-radius:999px;border:1px solid #d9a0ff;background:linear-gradient(145deg,#b94cff,#65128f);color:white;display:inline-flex;align-items:center;justify-content:center;font:600 11px/1 Arial,sans-serif;box-shadow:0 0 8px #a144d9}
 .dm-badge{position:absolute;top:-5px;right:-4px;z-index:1}
 .dm-shell [hidden],.dm-dialog [hidden],.dm-navlink [hidden]{display:none!important}

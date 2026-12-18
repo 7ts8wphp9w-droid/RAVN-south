@@ -113,7 +113,7 @@ assert(ctx.window.repbookMessenger.navLink().includes('src="'+iconURL+'"'));
 assert(wings.includes('src="'+iconURL+'"'));
 assert(social.includes('src="'+iconURL+'"'));
 assert(read('repbook-messenger.css').includes("background:url('"+iconURL+"')"));
-for(const name of ['repbook-messenger.js','repbook-messenger.css','vault-social.3ef5f6b6.js']){
+for(const name of ['repbook-messenger.js','vault-social.3ef5f6b6.js']){
  assert(read('index.html').includes(name+'?v=wingedbubble5'));
 }
 const wingAsset=readFileSync(new URL('../assets/messenger-wing.png',import.meta.url));
@@ -122,3 +122,9 @@ assert.equal(wingAsset[25],6,'Wings emblem must have true RGBA transparency');
 assert.equal(wingAsset.readUInt32BE(16),317);
 assert.equal(wingAsset.readUInt32BE(20),306);
 console.log('PASS: approved transparent Wings emblem and cache-busted navigation, profile, chat header/placeholder and watermark references.');
+
+// Keep the solid Wings emblem balanced with neighbouring toolbar glyphs, without resizing other placements.
+assert(read('index.html').includes('repbook-messenger.css?v=wingedbubble5-toolbar2'));
+assert(read('repbook-messenger.css').includes('.rep-header-actions .dm-navlink .dm-wing{width:20px;height:20px}'));
+assert(read('repbook-messenger.css').includes('.dm-navlink .dm-wing{width:31px;height:28px;'));
+console.log('PASS: Repbook toolbar logo uses a scoped 20 × 20px size; profile and messenger logo sizes unchanged.');
