@@ -1,0 +1,14 @@
+/* Approved emoji sprite shared by the social and Wings pickers. */
+.ravn-neon-emoji {
+ display:inline-block; flex:none; width:24px; height:24px; vertical-align:middle;
+ background:url('./assets/ravn-neon-emojis.webp') no-repeat;
+ background-size:1000% 700%; border-radius:6px;
+}
+.rep-feeling-picker .ravn-neon-emoji {width:42px;height:42px}
+.rep-feeling-categories {grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
+.dm-emoji-list[hidden] {display:none}
+.dm-emoji-list {max-height:min(240px,32dvh);overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));padding:5px}
+.dm-emoji-list button {display:grid;place-items:center;padding:3px;min-height:42px}
+.dm-emoji-list .ravn-neon-emoji {width:32px;height:32px}
+.dm-emoji-list button:focus-visible {outline:2px solid #e4c9f1;outline-offset:2px}
+.dm-bubble .ravn-neon-emoji,.dm-chat-text .ravn-neon-emoji {width:1.5em;height:1.5em;vertical-align:middle}

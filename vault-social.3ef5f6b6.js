@@ -50,6 +50,12 @@ const feelingCategories={
   {emoji:'😏',name:'Confident',sheet:2,tile:19}
  ]
 };
+// Keep every legacy feeling code and add the approved neon artwork.
+for(const choice of window.ravnEmoji.entries){
+ const existing=Object.values(feelingCategories).flat().find(item=>item.emoji===choice.emoji);
+ if(existing)existing.art=choice.art;
+ else (feelingCategories[choice.category]??=[]).push({...choice});
+}
 const feelingChoices=Object.values(feelingCategories).flat();
 const feelingsByEmoji=new Map(feelingChoices.map(choice=>[choice.emoji,choice]));
 const feelingEmojiPattern=new RegExp('('+[...feelingsByEmoji.keys()].sort((a,b)=>b.length-a.length).join('|')+')','gu');
@@ -1286,6 +1292,7 @@ function readFeeling(activity=''){
  return {choice,text:choice?value.slice(choice.emoji.length).trimStart():value};
 }
 function feelingArt(choice, describe=false){
+ if(choice.art!==undefined)return window.ravnEmoji.art(choice,describe,'rep-feeling-emoji');
  const accessibility=describe?`role="img" aria-label="${choice.name}"`:'aria-hidden="true"';
  let position=choice.position, artClass='rep-feeling-emoji';
  if(choice.tile!==undefined){
@@ -1296,7 +1303,7 @@ function feelingArt(choice, describe=false){
  return `<span class="${artClass}" ${accessibility} style="background-position:${position}"></span>`;
 }
 function feelingPicker(choice){
- const category=Object.entries(feelingCategories).find(([,feelings])=>feelings.includes(choice))?.[0]||'Fitness';
+ const category=Object.entries(feelingCategories).find(([,feelings])=>feelings.includes(choice))?.[0]||'Elements';
  return `<div class="rep-feeling-controls">
   <div class="rep-feeling-categories" role="group" aria-label="Feeling categories">
    ${Object.keys(feelingCategories).map(name=>`<button type="button" data-feeling-category="${name}" aria-pressed="${category===name}">${name}</button>`).join('')}
