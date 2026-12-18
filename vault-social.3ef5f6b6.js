@@ -58,6 +58,7 @@ for(const choice of window.ravnEmoji.entries){
 }
 const feelingChoices=Object.values(feelingCategories).flat();
 const feelingsByEmoji=new Map(feelingChoices.map(choice=>[choice.emoji,choice]));
+feelingsByEmoji.set('💪',feelingsByEmoji.get('💪🏼'));
 const feelingEmojiPattern=new RegExp('('+[...feelingsByEmoji.keys()].sort((a,b)=>b.length-a.length).join('|')+')','gu');
 let expiryAlerts=[], expiryTimer;
 let reactors=new Map();
@@ -504,7 +505,7 @@ function previewTile(item,label) {
   ? `<img ${attrs} alt="" data-story-preview="${item.type}" hidden><small data-preview-status>Loading preview…</small>`
   : `<img ${attrs} alt="">`;
  return `<button type="button" class="vs-story rep-own-story rep-media-stage" data-effect-filter="${editor.clean(item.effects).filter}" data-vs="${item.type==='story'?'story':'view-reel'}" data-kind="${item.type}" data-id="${esc(item.id)}" aria-label="Open ${esc(label)}">
-  ${cover}${editor.overlay(item.effects)}<strong>${esc(label)}</strong>${item.media?'':`<small>${esc(item.text)}</small>`}</button>`;
+  ${cover}${editor.overlay(item.effects)}<strong>${esc(label)}</strong>${item.media?'':`<small>${window.ravnEmoji.render(item.text,esc)}</small>`}</button>`;
 }
 function authorGroups(items){
  const groups=new Map();
@@ -629,11 +630,11 @@ async function shareMedia(item,opener){
  dialog.showModal();
 }
 function renderCommentText(text,draft=false){
- return text.split(feelingEmojiPattern).map(part=>{
+ return String(text??'').split(feelingEmojiPattern).map(part=>{
   const choice=feelingsByEmoji.get(part);
   if(!choice)return esc(part);
   if(!draft)return feelingArt(choice,true);
-  return `<span class="rep-comment-draft-emoji">${esc(part)}${feelingArt(choice)}</span>`;
+  return window.ravnEmoji.draftGlyph(part,feelingArt(choice),esc);
  }).join('');
 }
 function openCommentSheet(item,opener){
@@ -657,7 +658,6 @@ function openCommentSheet(item,opener){
    <div class="rep-comment-line">
     <div class="rep-comment-editor">
      <textarea name="comment" aria-label="Write a comment" placeholder="Write a comment…" required maxlength="500" rows="1" enterkeyhint="send"></textarea>
-     <div class="rep-comment-draft" aria-hidden="true" hidden></div>
     </div>
     <button type="button" class="btn-soft rep-comment-emoji-toggle" aria-controls="rep-comment-emojis" aria-expanded="false">Emojis</button>
     <button type="submit" class="btn-soft">Post</button>
@@ -671,7 +671,6 @@ function openCommentSheet(item,opener){
  const form=sheet.querySelector('form'),input=form.elements.comment,send=form.querySelector('[type=submit]');
  const emojiBox=sheet.querySelector('#rep-comment-emojis'),emojiButton=sheet.querySelector('.rep-comment-emoji-toggle');
  const status=sheet.querySelector('.rep-comment-status');
- const draft=sheet.querySelector('.rep-comment-draft');
  const replyContext=sheet.querySelector('.rep-comment-reply-context');
  const replyLabel=replyContext.querySelector('#rep-comment-target');
  const cancelReply=replyContext.querySelector('[data-cancel-reply]');
@@ -729,16 +728,7 @@ function openCommentSheet(item,opener){
   status.textContent='';
   input.focus({preventScroll:true});
  };
- const syncDraftScroll=()=>{draft.scrollTop=input.scrollTop};
- function updateDraft(){
-  const parts=input.value.split(feelingEmojiPattern);
-  draft.hidden=parts.length===1;
-  input.classList.toggle('rep-comment-has-art',!draft.hidden);
-  draft.innerHTML=draft.hidden?'':renderCommentText(input.value,true)+'&#8203;';
-  syncDraftScroll();
- }
- input.addEventListener('input',updateDraft);
- input.addEventListener('scroll',syncDraftScroll);
+ const updateDraft=window.ravnEmoji.bindDraft(input,esc,value=>renderCommentText(value,true),value=>value.split(feelingEmojiPattern).length>1);
  const setEmojis=open=>{
   emojiBox.hidden=!open;
   emojiButton.setAttribute('aria-expanded',String(open));
@@ -929,10 +919,10 @@ function installPlayback(dialog,item,video,feedItems){
  }
  requestAnimationFrame(tick);
 }
-function mediaActions(item){const kind=item.type,items=kind==='story'?activeStories():data.posts.filter(x=>x.type==='reel'&&x.author==='me');openDialog(`<h2>YOUR ${kind.toUpperCase()}</h2>${media(item)}<p class="vs-post-text">${esc(item.text)}</p>${tagLinks(item)}<div class="vs-actions"><button class="btn" data-vs="edit-item" data-kind="${kind}" data-id="${item.id}">Edit ${kind}</button><button class="btn-outline" data-vs="replace-item" data-kind="${kind}" data-id="${item.id}">Choose new ${item.arenaMode?'video':'photo or video'}</button><button class="btn-soft" data-vs="remove-item" data-kind="${kind}" data-id="${item.id}">Remove ${kind}</button></div><div class="vs-media-list">${items.length>1?items.map((x,i)=>`<button class="vs-media-edit" data-vs="media-menu" data-kind="${kind}" data-id="${x.id}" ${x.id===item.id?'aria-current="true"':''}>${esc(x.text||`${kind==='story'?'Story':'Reel'} ${i+1}`)}</button>`).join(''):''}</div><button class="btn-outline" data-vs="add-media" data-kind="${kind}">Add another ${kind}</button>`, 'Edit '+kind);hydrate()}
+function mediaActions(item){const kind=item.type,items=kind==='story'?activeStories():data.posts.filter(x=>x.type==='reel'&&x.author==='me');openDialog(`<h2>YOUR ${kind.toUpperCase()}</h2>${media(item)}<p class="vs-post-text">${window.ravnEmoji.render(item.text,esc)}</p>${tagLinks(item)}<div class="vs-actions"><button class="btn" data-vs="edit-item" data-kind="${kind}" data-id="${item.id}">Edit ${kind}</button><button class="btn-outline" data-vs="replace-item" data-kind="${kind}" data-id="${item.id}">Choose new ${item.arenaMode?'video':'photo or video'}</button><button class="btn-soft" data-vs="remove-item" data-kind="${kind}" data-id="${item.id}">Remove ${kind}</button></div><div class="vs-media-list">${items.length>1?items.map((x,i)=>`<button class="vs-media-edit" data-vs="media-menu" data-kind="${kind}" data-id="${x.id}" ${x.id===item.id?'aria-current="true"':''}>${esc(x.text||`${kind==='story'?'Story':'Reel'} ${i+1}`)}</button>`).join(''):''}</div><button class="btn-outline" data-vs="add-media" data-kind="${kind}">Add another ${kind}</button>`, 'Edit '+kind);hydrate()}
 const cleanTags=tags=>[...new Set(Array.isArray(tags)?tags:[])].filter(id=>people.some(p=>p.id===id));
 function mentionedIds(text){return cleanTags(Array.from(String(text||'').matchAll(/(?:^|[^a-z0-9_])@([a-z0-9_]+)\b/gi),match=>match[1].toLowerCase()))}
-function mentionText(text){return esc(text||'').replace(/(^|[^a-z0-9_])@([a-z0-9_]+)\b/gi,(match,prefix,id)=>people.some(p=>p.id===id.toLowerCase())?`${prefix}<a class="rep-mention-link" href="#/repbook/member/${id.toLowerCase()}">@${id}</a>`:match)}
+function mentionText(text){return String(text??'').split(feelingEmojiPattern).map(part=>feelingsByEmoji.has(part)?feelingArt(feelingsByEmoji.get(part),true):esc(part).replace(/(^|[^a-z0-9_])@([a-z0-9_]+)\b/gi,(match,prefix,id)=>people.some(p=>p.id===id.toLowerCase())?`${prefix}<a class="rep-mention-link" href="#/repbook/member/${id.toLowerCase()}">@${id}</a>`:match)).join('')}
 function bindMentions(dialog){
  const input=dialog.querySelector('#vs-text'),suggestions=dialog.querySelector('.rep-mention-suggestions');
  function suggest(){
@@ -941,7 +931,7 @@ function bindMentions(dialog){
   if(!match)return;
   const matches=people.filter(p=>p.id.startsWith(match[1].toLowerCase())||p.name.toLowerCase().startsWith(match[1].toLowerCase()));
   suggestions.hidden=!matches.length;
-  matches.forEach(person=>{const button=document.createElement('button');button.type='button';button.textContent='@'+person.id+' · '+person.name;button.onclick=()=>{const end=input.selectionStart,start=end-match[1].length-1;const next=input.value.slice(0,start)+'@'+person.id+' '+input.value.slice(end);if(next.length>input.maxLength)return;input.value=next;const caret=start+person.id.length+2;input.focus();input.setSelectionRange(caret,caret);suggestions.hidden=true};suggestions.append(button)});
+  matches.forEach(person=>{const button=document.createElement('button');button.type='button';button.textContent='@'+person.id+' · '+person.name;button.onclick=()=>{const end=input.selectionStart,start=end-match[1].length-1;const next=input.value.slice(0,start)+'@'+person.id+' '+input.value.slice(end);if(next.length>input.maxLength)return;input.value=next;input.ravnEmojiDraft?.();const caret=start+person.id.length+2;input.focus();input.setSelectionRange(caret,caret);suggestions.hidden=true};suggestions.append(button)});
  }
  input.addEventListener('input',suggest);input.addEventListener('click',suggest);
  dialog.querySelector('[data-mention-search]').addEventListener('input',event=>{const query=event.target.value.toLowerCase().replace(/^@/,'').trim();let count=0;dialog.querySelectorAll('[data-member-option]').forEach(label=>{const person=member(label.dataset.memberOption);label.hidden=!(person.name.toLowerCase().includes(query)||person.id.includes(query));if(!label.hidden)count++});dialog.querySelector('[data-no-mentions]').hidden=count>0});
@@ -1354,6 +1344,8 @@ function composer(kind='post', existing=null, arenaMode=null, responseTo=null) {
       </select></div></div>
     ${arenaMode==='tag'?'<p class="mini">'+tagRules+'</p>':''}
     <textarea aria-label="Your update" id="vs-text" maxlength="800" placeholder="${prompt}">${esc(existing?.text||'')}</textarea>
+    <button type="button" class="btn-soft rep-post-emoji-toggle" aria-controls="rep-post-emojis" aria-expanded="false">Emojis</button>
+    <div id="rep-post-emojis" class="rep-post-emojis" hidden>${feelingPicker()}</div>
     <div id="vs-media-preview">${existing?.media?media(existing):''}</div>
     <div class="rep-mention-suggestions" aria-label="Mention suggestions" hidden></div>
     <p id="vs-error" role="alert"></p>
@@ -1385,7 +1377,27 @@ function composer(kind='post', existing=null, arenaMode=null, responseTo=null) {
   const form=dialog.querySelector('form');
   editor.bind(form);
   bindMentions(dialog);
-  const picker=form.querySelector('.rep-feeling-controls'),selection=form.elements.feelingEmoji;
+  const input=form.querySelector('#vs-text');
+  const updateDraft=window.ravnEmoji.bindDraft(input,esc,value=>renderCommentText(value,true),value=>value.split(feelingEmojiPattern).length>1);
+  const postEmojis=form.querySelector('#rep-post-emojis'),postEmojiButton=form.querySelector('.rep-post-emoji-toggle');
+  function togglePostEmojis(open){
+   postEmojis.hidden=!open;
+   postEmojiButton.setAttribute('aria-expanded',String(open));
+  }
+  postEmojiButton.onclick=()=>togglePostEmojis(postEmojis.hidden);
+  bindFeelingPicker(postEmojis,option=>{
+   const emoji=option.dataset.feeling,start=input.selectionStart,end=input.selectionEnd;
+   if(input.value.length-(end-start)+emoji.length>input.maxLength){
+    form.querySelector('#vs-error').textContent='Your update can be up to 800 characters.';
+    return;
+   }
+   input.setRangeText(emoji,start,end,'end');
+   updateDraft();
+   form.querySelector('#vs-error').textContent='';
+   togglePostEmojis(false);
+   input.focus({preventScroll:true});
+  });
+  const picker=form.querySelector('[data-post-context] .rep-feeling-controls'),selection=form.elements.feelingEmoji;
   bindFeelingPicker(picker,option=>{
    selection.value=selection.value===option.dataset.feeling?'':option.dataset.feeling;
    for(const button of picker.querySelectorAll('[data-feeling]')){

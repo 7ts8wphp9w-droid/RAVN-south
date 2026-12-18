@@ -12,5 +12,56 @@ function art(choice,describe=true,classes=''){
 function render(text,escape){
  return String(text??'').split(pattern).map(part=>byValue.has(part)?art(byValue.get(part)):escape(part)).join('');
 }
-window.ravnEmoji=Object.freeze({entries,byValue,pattern,art,render});
+// Retain native Unicode in the editable field and database; mirror it with artwork
+// while typing. The invisible native glyph reserves the real cursor/selection width.
+function draftGlyph(value,markup,escape){
+ return '<span class="ravn-emoji-draft-glyph"><span class="ravn-emoji-draft-code">'+escape(value)+'</span>'+markup+'</span>';
+}
+function renderDraft(text,escape){
+ return String(text??'').split(pattern).map(part=>byValue.has(part)?draftGlyph(part,art(byValue.get(part),false),escape):escape(part)).join('');
+}
+function bindDraft(input,escape,renderText=renderDraft,containsArt=value=>value.split(pattern).length>1){
+ if(input.ravnEmojiDraft)return input.ravnEmojiDraft;
+ const wrapper=document.createElement('div');
+ wrapper.className='ravn-emoji-editor';
+ input.before(wrapper);
+ wrapper.append(input);
+ const mirror=document.createElement('div');
+ mirror.className='ravn-emoji-draft';
+ mirror.setAttribute('aria-hidden','true');
+ mirror.hidden=true;
+ wrapper.append(mirror);
+ let composing=false;
+ const scroll=()=>{mirror.scrollTop=input.scrollTop;mirror.scrollLeft=input.scrollLeft;};
+ function update(){
+  const show=!composing&&containsArt(input.value);
+  mirror.hidden=!show;
+  input.classList.toggle('ravn-emoji-has-art',show);
+  if(!show){mirror.replaceChildren();return;}
+  const style=getComputedStyle(input);
+  for(const name of ['fontFamily','fontSize','fontWeight','fontStyle','fontStretch','lineHeight','letterSpacing','wordSpacing','textAlign','textIndent','direction','paddingTop','paddingRight','paddingBottom','paddingLeft','borderTopWidth','borderRightWidth','borderBottomWidth','borderLeftWidth','borderRadius','whiteSpace','overflowWrap','wordBreak','tabSize','color']){
+   mirror.style[name]=style[name];
+  }
+  // The textarea has its own native scrolling; the mirror must use the same
+  // content width, including space reserved by a non-overlay scrollbar.
+  mirror.style.width=(input.clientWidth+parseFloat(style.borderLeftWidth)+parseFloat(style.borderRightWidth))+'px';
+  mirror.style.height=input.offsetHeight+'px';
+  mirror.innerHTML=renderText(input.value,escape)+'&#8203;';
+  scroll();
+ }
+ input.addEventListener('input',update);
+ input.addEventListener('scroll',scroll);
+ input.addEventListener('compositionstart',()=>{composing=true;update();});
+ input.addEventListener('compositionend',()=>{composing=false;update();});
+ input.form?.addEventListener('reset',()=>queueMicrotask(update));
+ // A resize listener scoped to the field avoids a persistent global observer.
+ if(typeof ResizeObserver==='function'){
+  const observer=new ResizeObserver(()=>{if(input.isConnected)update();else observer.disconnect();});
+  observer.observe(input);
+ }
+ input.ravnEmojiDraft=update;
+ update();
+ return update;
+}
+window.ravnEmoji=Object.freeze({entries,byValue,pattern,art,render,renderDraft,draftGlyph,bindDraft});
 })();

@@ -30,6 +30,7 @@ await page.evaluate(({a,b,c,chat})=>{
  return {data:structuredClone(data),error:null};
  }}};
 },{a,b,c,chat});
+await page.addScriptTag({content:readFileSync(path.join(dir,'ravn-neon-emojis.js'),'utf8')});
 await page.addScriptTag({content:readFileSync(path.join(dir,'repbook-messenger.js'),'utf8')});
 await page.evaluate(()=>{document.querySelector('#test').innerHTML=window.repbookMessenger.layout('<nav class="rep-dock">Feed · Reels · Arena · Journal · People · Profile</nav>');window.repbookMessenger.mount()});
 await page.getByRole('button',{name:/Training Partner/}).click();
