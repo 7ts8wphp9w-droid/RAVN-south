@@ -1252,6 +1252,27 @@ async function loadMemberAwards(panel){
   panel.append(retry);
  }
 }
+function connectionCount(kind,count,id){
+ const label=kind==='followers'&&count===1?'follower':kind;
+ return `<button type="button" aria-haspopup="dialog" data-connections="${kind}" data-member="${esc(id)}" style="background:none;border:0;padding:0;min-height:44px;font:inherit;color:inherit;cursor:pointer;text-transform:none;letter-spacing:normal"><strong>${count}</strong> ${label}</button>`;
+}
+function showConnections(id,kind){
+ const incoming=kind==='followers',title=incoming?'Followers':'Following';
+ const ids=allFollows.filter(f=>(incoming?f.followed_id:f.follower_id)===id)
+  .map(f=>incoming?f.follower_id:f.followed_id);
+ const available=new Set(people.map(p=>p.id)),me=community.identity();
+ const rows=[...new Set(ids)].map(uid=>{
+  if(uid!==me&&!available.has(uid))return '<li>Profile unavailable</li>';
+  const key=uid===me?'me':uid;
+  const href=uid===me?'#/profile':'#/repbook/member/'+encodeURIComponent(uid);
+  return `<li><a class="vs-person" style="min-height:56px;color:inherit;overflow-wrap:anywhere" href="${href}">${portrait(key)}<strong>${esc(member(key).name)}</strong></a></li>`;
+ });
+ const body=rows.length?`<ul style="display:grid;gap:10px;list-style:none;padding:0;margin:16px 0 0">${rows.join('')}</ul>`:
+  (incoming?'<p>No followers yet.</p>':'<p>Not following anyone yet.</p>');
+ const dialog=openDialog('<h2>'+title+'</h2>'+body,title);
+ dialog.querySelectorAll('[data-media]').forEach(loadTile);
+ dialog.querySelector('a[href="#/profile"]')?.addEventListener('click',()=>dialog.close());
+}
 function profileView(id='me'){
  const own=id==='me',p=member(id);
  if(!own&&!people.some(x=>x.id===id))return wrap('<h2>Member not found</h2><a href="#/repbook/members">Browse members</a>');
@@ -1264,7 +1285,7 @@ function profileView(id='me'){
    ${profilePhotoWithLevel(own?photoButton('vs-large'):portrait(id,'vs-large'),own?level():p.level)}
    <div><div class="eyebrow">${own?'MY PROFILE':'MEMBER'}</div><h2>${esc(p.name)}</h2>
     <p>${esc(p.bio||'A little about your journey belongs here.')}</p>
-    <div class="vs-counts"><span><strong>${posts.length}</strong> posts</span><span><strong>${followers}</strong> followers</span><span><strong>${following}</strong> following</span></div>
+    <div class="vs-counts" style="align-items:center;flex-wrap:wrap;row-gap:0"><span><strong>${posts.length}</strong> ${posts.length===1?'post':'posts'}</span>${connectionCount('followers',followers,memberId)}${connectionCount('following',following,memberId)}</div>
    </div>
    ${own?'':memberSafety.report(id)}${own?'':`<a class="rep-glass dm-navlink" href="#/repbook/messenger/${esc(id)}" aria-label="Message member"><img class="dm-wing" src="./assets/messenger-wing.png?v=wingedbubble5" alt=""></a>`}
    ${own?'':`<button class="btn" data-vs="follow" data-id="${id}" aria-pressed="${data.following.includes(id)}">${data.following.includes(id)?'Following':'Follow'}</button>`}
@@ -1555,6 +1576,9 @@ const feedViewObserver=new IntersectionObserver(entries=>{
  }
 },{threshold:0.5});
 function hydrate(){
+ document.querySelectorAll('[data-connections]').forEach(button=>{
+  button.onclick=()=>showConnections(button.dataset.member,button.dataset.connections);
+ });
  const toggle=document.querySelector('[data-award-toggle]');
  if(toggle)toggle.onclick=()=>{
   const host=document.getElementById('member-collection');
