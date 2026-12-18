@@ -480,7 +480,7 @@ function showAlerts(){
  try{localStorage.setItem('repbook-alerts/'+community.identity(),JSON.stringify(rows.map(row=>row.key)))}catch{}
  document.querySelector('[data-vs="alerts"]').outerHTML=alertsButton();
 }
-const intro=()=>`<header class="vs-heading rep-header"><a href="#/" class="rep-brand" aria-label="RAVN South home"><img src="./assets/ravn-angular-logo.png" alt="RAVN South"></a><h1>${path()==='/repbook/challenges'?'ARENA':'REPBOOK'}</h1><div class="rep-header-actions">${alertsButton()}<a class="rep-glass" href="#/repbook/members" aria-label="Find people">${icon('search')}</a><button class="rep-glass" data-vs="create" aria-label="Create a post">${icon('plus')}</button></div></header>${navBar()}`;
+const intro=()=>`<header class="vs-heading rep-header"><a href="#/" class="rep-brand" aria-label="RAVN South home"><img src="./assets/ravn-angular-logo.png" alt="RAVN South"></a><h1>${path()==='/repbook/challenges'?'ARENA':'REPBOOK'}</h1><div class="rep-header-actions">${alertsButton()}${window.repbookMessenger.navLink()}<a class="rep-glass" href="#/repbook/members" aria-label="Find people">${icon('search')}</a><button class="rep-glass" data-vs="create" aria-label="Create a post">${icon('plus')}</button></div></header>${navBar()}`;
 const wrap=body=>`<section class="section repbook-section"><div class="wrap vs-shell">${intro()}<input id="vs-photo" type="file" accept="image/*" hidden aria-label="Choose profile picture">${body}</div></section>`;
 window.ravnArenaProfile = () => ({name:s.name,bio:data.bio,picture:profilePhotoWithLevel(photoButton('vs-large'))});
 window.ravnArenaUpload = kind => composer('reel', null, kind);
@@ -1251,7 +1251,7 @@ function profileView(id='me'){
     <p>${esc(p.bio||'A little about your journey belongs here.')}</p>
     <div class="vs-counts"><span><strong>${posts.length}</strong> posts</span><span><strong>${followers}</strong> followers</span><span><strong>${following}</strong> following</span></div>
    </div>
-   ${own?'':memberSafety.report(id)}
+   ${own?'':memberSafety.report(id)}${own?'':`<a class="rep-glass dm-navlink" href="#/repbook/messenger/${esc(id)}" aria-label="Message member"><img class="dm-wing" src="./assets/messenger-wing.png" alt=""></a>`}
    ${own?'':`<button class="btn" data-vs="follow" data-id="${id}" aria-pressed="${data.following.includes(id)}">${data.following.includes(id)?'Following':'Follow'}</button>`}
   </div>
   ${own?profileProgress()+ownerPanel()+'<button class="btn-outline" type="button" data-logout>Log out</button>':''}
@@ -1265,6 +1265,10 @@ render=function(){
  document.querySelector('#vs-dialog')?.remove();
  originalRender();
  const p=path(),shared=sharedMediaRoute(p);
+ const isMessenger=window.repbookMessenger.isRoute();
+ document.body.classList.toggle('dm-active',isMessenger);
+ if(isMessenger){document.querySelector('main.page').innerHTML=window.repbookMessenger.layout(navBar());document.title='ravnsouth · Messenger';window.repbookMessenger.mount();return;}
+ if(s.joined)window.repbookMessenger.sync();
  const custom=shared?sharedMediaView(shared):
   p==='/repbook/reels'?reels():
   p==='/repbook/members'?members():
@@ -1773,7 +1777,7 @@ document.addEventListener('click',async e=>{
 });
 let refreshing=false;
 async function updateFeed(){
- if(refreshing||document.hidden||!s.joined||(!path().startsWith('/repbook')&&path()!=='/profile')||document.querySelector('dialog[open],form :focus'))return;
+ if(window.repbookMessenger.isRoute()||refreshing||document.hidden||!s.joined||(!path().startsWith('/repbook')&&path()!=='/profile')||document.querySelector('dialog[open],form :focus'))return;
  refreshing=true;try{
  const key=deviceKey(),previous=enabled()?new Set(activityAlerts().map(row=>row.key)):null;
  await window.loadCommunity();void notifyActivity(previous,key);
