@@ -113,7 +113,7 @@ assert(ctx.window.repbookMessenger.navLink().includes('src="'+iconURL+'"'));
 assert(wings.includes('src="'+iconURL+'"'));
 assert(social.includes('src="'+iconURL+'"'));
 assert(read('repbook-messenger.css').includes("background:url('"+iconURL+"')"));
-for(const name of ['repbook-messenger.js','vault-social.3ef5f6b6.js']){
+for(const name of ['repbook-messenger.js']){
  assert(read('index.html').includes(name+'?v=wingedbubble5'));
 }
 const wingAsset=readFileSync(new URL('../assets/messenger-wing.png',import.meta.url));
@@ -128,3 +128,12 @@ assert(read('index.html').includes('repbook-messenger.css?v=wingedbubble5-toolba
 assert(read('repbook-messenger.css').includes('.rep-header-actions .dm-navlink .dm-wing{width:20px;height:20px}'));
 assert(read('repbook-messenger.css').includes('.dm-navlink .dm-wing{width:31px;height:28px;'));
 console.log('PASS: Repbook toolbar logo uses a scoped 20 × 20px size; profile and messenger logo sizes unchanged.');
+
+// Toolbar uses actual DOM order for keyboard navigation as well as visual order.
+const introLine=social.split('\n').find(line=>line.startsWith('const intro='));
+const toolbarActions=['${alertsButton()}','aria-label="Find people"','aria-label="Create a post"','${window.repbookMessenger.navLink()}'];
+const actionPositions=toolbarActions.map(action=>introLine.indexOf(action));
+assert(actionPositions.every(pos=>pos>=0));
+assert.deepEqual(actionPositions,[...actionPositions].sort((a,b)=>a-b));
+assert(read('index.html').includes('vault-social.3ef5f6b6.js?v=wingedbubble5-toolbar3'));
+console.log('PASS: Repbook toolbar order is Notifications, Find people, Create post, Wings.');
