@@ -64,7 +64,7 @@ body.dm-active main.page{padding:0!important;min-height:100dvh}
 .dm-bubble footer{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:11px;color:#e5d0ec;margin-top:3px}
 .dm-bubble footer svg{width:16px;height:16px}
 .dm-report{border:0;color:#dec9e7;background:none;padding:3px 2px;line-height:1;cursor:pointer}
-.dm-compose{display:flex;gap:8px;align-items:end;margin:8px;padding:9px;border:1px solid #6b477a;border-radius:25px;background:#1b1225}
+.dm-compose{display:flex;gap:8px;align-items:end;margin:8px;padding:9px;border:1px solid transparent;border-radius:25px;background:transparent}
 .dm-compose textarea{resize:none;min-height:44px;max-height:110px;border:1px solid #9d6eae;border-radius:24px;padding:11px 14px;background:linear-gradient(145deg,#4e325f,#25182e)}
 .dm-send{background:linear-gradient(140deg,#ae64c9,#60287b);border-color:#e6b3ff;box-shadow:0 0 12px #b65be4,inset 0 1px 3px #fff7;border-radius:50%;padding:0}
 .dm-emoji-list{display:flex;flex-wrap:wrap;gap:7px;margin:0 12px 8px}
