@@ -47,19 +47,27 @@ function groupPicker(chat=null){
  const generation=epoch, existing=chat?.group, chosen=new Map();
  if(chat&&!existing)for(const p of others(chat))chosen.set(p.id,p);
  const d=dialog(existing?'Add members':'New group',
+   '<div style="min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 2px 10px">'+
    (existing?'':'<label>Group name<input name="title" data-title maxlength="70" placeholder="e.g. Saturday runners"></label>')+
    '<p>Members join after accepting. They only see messages sent after joining.</p>'+
    '<div data-selected style="display:flex;flex-wrap:wrap;gap:5px;max-height:15vh;overflow:auto"></div>'+
-   '<button class="dm-glass" data-confirm></button>'+
    '<label class="dm-search">'+icon('search')+'<input type="search" aria-label="Search members" placeholder="Search members"></label>'+
-   '<div data-dm-results style="max-height:32vh;overflow:auto"></div>');
+   '<div data-dm-results></div></div>'+
+   '<div data-group-footer style="flex:none;border-top:1px solid #976cad;padding-top:12px">'+
+   '<button type="button" class="dm-glass" data-confirm style="width:100%;min-height:50px;font-size:16px;font-weight:700;border-color:#ecbcff;background:linear-gradient(175deg,#bd72ee,#8738bd 44%,#602290);box-shadow:inset 0 2px 5px #ffffff70,0 0 14px #bd50ff66"></button></div>');
+ d.style.cssText='display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;max-height:85dvh';
+ d.querySelector('header').style.flex='none';
+ d.addEventListener('close',()=>d.style.removeProperty('display'));
  const title=d.querySelector('[data-title]'),query=d.querySelector('[type=search]'),results=d.querySelector('[data-dm-results]'),
    confirm=d.querySelector('[data-confirm]'),notice=d.querySelector('.dm-dialog-status'),chips=d.querySelector('[data-selected]');
+ d.querySelector('[data-group-footer]').prepend(notice);
+ notice.style.cssText='margin:0;max-height:12dvh;overflow:auto';
  const limit=30-(existing?chat.members.length:1);
  let members=[],ticket=0,timer,saving=false;
  function update(){
    confirm.textContent=(existing?'Invite members':'Create group')+' ('+chosen.size+')';
    confirm.disabled=saving||!chosen.size||(!existing&&!title.value.trim());
+   confirm.style.opacity=confirm.disabled?'0.6':'1';
  }
  function draw(){
    chips.replaceChildren();
