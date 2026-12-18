@@ -1079,7 +1079,7 @@ function sharedMediaView(route){
   <a class="btn-outline" href="#${route.home}">Back to ${route.label}</a>
  </section>`);
 }
-function members(){return wrap(`<h2>FIND YOUR PEOPLE</h2><p>Follow other ravnsouth members.</p><div class="grid cols3">${people.map(p=>`<article class="card">${profilePhotoWithLevel(portrait(p.id,'vs-large'),p.level)}<h3>${esc(p.name)}</h3><p>${esc(p.bio)}</p><a href="#/repbook/member/${p.id}" class="btn-outline">View profile</a></article>`).join('')}</div>`)}
+function members(){return wrap(`<h2>FIND YOUR PEOPLE</h2><p>Follow each other to see badges and trophies on your profiles.</p><div class="grid cols3">${people.map(p=>`<article class="card">${profilePhotoWithLevel(portrait(p.id,'vs-large'),p.level)}<h3>${esc(p.name)}</h3><p>${esc(p.bio)}</p><a href="#/repbook/member/${p.id}" class="btn-outline">View profile</a></article>`).join('')}</div>`)}
 function editProfile(){const posts=data.posts.filter(item=>item.author==='me');openDialog(`<form id="vs-profile" class="card"><h3>Edit profile</h3><button type="button" class="btn-outline" data-vs="choose-photo">Change profile picture</button>${posts.some(item=>item.type==='reel')?'<button type="button" class="btn-outline" data-vs="manage-reels">Manage reels</button>':''}${activeStories().length?'<button type="button" class="btn-outline" data-vs="manage-stories">Manage stories</button>':''}<label class="field"><span>Display name</span><input name="displayName" maxlength="45" required minlength="2" value="${esc(s.name)}"></label><label class="field"><span>My Bio</span><textarea name="bio" maxlength="300" rows="3">${esc(data.bio)}</textarea></label><label class="field"><span>Profile visibility preference</span><select name="visibility"><option value="members" ${s.visibility==='members'?'selected':''}>Members</option><option value="private" ${s.visibility==='private'?'selected':''}>Private</option></select></label><p class="mini">A private profile hides your name and bio from the member directory.</p><div class="vs-actions"><button class="btn" type="submit">Save changes</button><button class="btn-outline" type="button" data-logout>Log out</button>${profilePath?'<button class="btn-soft" type="button" data-vs="remove-photo">Remove photo</button>':''}</div><button type="button" class="btn-outline" data-vs="delete-account">Delete account</button><p id="vs-save-status" role="status"></p></form>`,"Edit profile")}
 function ownerPanel(){
  const stats=community.ownerOverview();
@@ -1235,6 +1235,23 @@ async function showAnalytics(){
  try{await load();status.textContent=''}
  catch(error){status.textContent='Analytics could not load. '+error.message}
 }
+async function loadMemberAwards(panel){
+ const id=panel.dataset.memberAwards, viewer=community.identity();
+ try{
+  const {data:awards,error}=await community.client.rpc('repbook_mutual_awards',{member_id:id});
+  if(!panel.isConnected||viewer!==community.identity())return;
+  if(error)throw error;
+  if(!awards){panel.remove();return}
+  const steps=trophySteps.map(([id,name])=>({...awards.steps.find(row=>row.name===name),id}));
+  panel.innerHTML='<h2>Badges and trophies</h2>'+awardGallery({steps,platinum:awards.platinum,showHiddenHonours:false});
+ }catch{
+  panel.textContent='Could not load awards. ';
+  const retry=document.createElement('button');
+  retry.className='btn-outline';retry.textContent='Try again';
+  retry.onclick=()=>{retry.disabled=true;loadMemberAwards(panel)};
+  panel.append(retry);
+ }
+}
 function profileView(id='me'){
  const own=id==='me',p=member(id);
  if(!own&&!people.some(x=>x.id===id))return wrap('<h2>Member not found</h2><a href="#/repbook/members">Browse members</a>');
@@ -1253,6 +1270,7 @@ function profileView(id='me'){
    ${own?'':`<button class="btn" data-vs="follow" data-id="${id}" aria-pressed="${data.following.includes(id)}">${data.following.includes(id)?'Following':'Follow'}</button>`}
   </div>
   ${own?profileProgress()+ownerPanel()+'<button class="btn-outline" type="button" data-logout>Log out</button>':''}
+  ${!own&&data.following.includes(id)&&allFollows.some(f=>f.follower_id===id&&f.followed_id===community.identity())?`<section class="rep-trophy-page" data-member-awards="${esc(id)}" aria-live="polite">Loading awards…</section>`:''}
   <h2 class="vs-posts-title">${own?'MY POSTS':'POSTS'}</h2>
   ${posts.length?posts.map(post).join(''):'<div class="card"><p>Your posts and reels will appear here.</p><button class="btn-outline" data-vs="create">Create a post</button></div>'}`);
 }
@@ -1533,6 +1551,8 @@ const feedViewObserver=new IntersectionObserver(entries=>{
  }
 },{threshold:0.5});
 function hydrate(){
+ const panel=document.querySelector('[data-member-awards]');
+ if(panel&&!panel.dataset.started){panel.dataset.started='1';loadMemberAwards(panel)}
  feedViewObserver.disconnect();
  document.querySelectorAll('article [data-reel-views]').forEach(label=>feedViewObserver.observe(label));
  document.querySelectorAll('[data-media]').forEach(loadTile)}
