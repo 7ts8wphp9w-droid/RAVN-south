@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Messenger test fixture — synthetic data</title><link rel="stylesheet" href="./repbook-messenger.css"></head><body class="dm-active"><main id="test"></main><p id="result" style="color:#fff;text-align:center"></p><script>
+const a='f1111111-1111-4111-8111-111111111111', b='f2222222-2222-4222-8222-222222222222', c='f3333333-3333-4333-8333-333333333333', chat='f4444444-4444-4444-8444-444444444444';
+const p=(id,name)=>({id,name,read:0,joined:0});
+window.path=()=>'/repbook/messenger';window.toast=()=>{};
+const state={chats:[{id:chat,group:false,title:'',members:[p(a,'Test Member A'),p(b,'Test Member B')],last:{body:'Hello',at:'2026-12-18T06:00:00Z',sender:b},unread:1,blocked:false}],invites:[],messages:[{id:1,sender_id:b,body:'Hello <img src=x onerror=alert(1)>',created_at:'2026-12-18T06:00:00Z'}],ops:[]};
+window.community={identity:()=>a,signed:async()=>'',ownerOverview:()=>null,client:{auth:{onAuthStateChange(){}},removeChannel(){},channel(){return {on(){return this},subscribe(fn){fn('SUBSCRIBED');return this}}},rpc:async(_,{op,args})=>{state.ops.push(op);let data={};if(op==='list')data={chats:state.chats,invites:state.invites};if(op==='history')data=state.messages;if(op==='read')state.chats[0].unread=0;if(op==='search')data=[p(b,'Test Member B'),p(c,'Test Member C')];if(op==='send'){state.messages.push({id:state.messages.length+1,sender_id:a,body:args.body,created_at:'2026-12-18T06:01:00Z'});state.chats[0].last={body:args.body};}if(op==='direct')data={id:chat};if(op==='blocked')data=[];if(op==='block')state.chats[0].blocked=true;return {data:structuredClone(data),error:null};}}};
+</script><script src="./repbook-messenger.js"></script><script>
+document.querySelector('#test').innerHTML=window.repbookMessenger.layout('<nav class="rep-dock"><a>Feed</a><a>Reels</a><a>Arena</a><a>Journal</a><a>People</a><a>Profile</a></nav>');window.repbookMessenger.mount();
+const wait=async predicate=>{for(let i=0;i<80;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error('Timed out');};
+const check=(x,msg)=>{if(!x)throw Error(msg);};
+const click=async sel=>{await wait(()=>document.querySelector(sel));document.querySelector(sel).click();};
+const result=document.querySelector('#result');
+if(location.search.includes('visual=1')){(async()=>{await click('[data-dm=open]');})();}
+if(location.search.includes('test=1'))(async()=>{try{
+await wait(()=>document.querySelector('[data-dm=open]'));
+const verifySplit=()=>{const a=document.querySelector('.dm-sidebar'),b=document.querySelector('.dm-thread');const l=a.getBoundingClientRect(),r=b.getBoundingClientRect();check(l.width>80&&r.width>140&&l.right<=r.left+1&&Math.abs(l.top-r.top)<1&&getComputedStyle(a).display!=='none'&&getComputedStyle(b).display!=='none','Both panes must stay visible side by side');check(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal overflow');};
+verifySplit();
+await click('[data-dm=open]');verifySplit();await wait(()=>document.querySelector('.dm-bubble p'));check(document.querySelector('.dm-bubble p').textContent.includes('<img src=x onerror=alert(1)>'),'Message escaped');check(!document.querySelector('.dm-bubble img'),'No injected HTML');
+const composer=document.querySelector('[data-dm-form]');composer.elements.body.value='Synthetic private message';composer.requestSubmit();await wait(()=>document.querySelector('.dm-history').textContent.includes('Synthetic private message'));check(state.ops.includes('send')&&state.ops.includes('read'),'Send and read');
+await click('[data-dm=invite]');await click('[data-dm=choose-member]');await wait(()=>state.ops.includes('invite'));await wait(()=>!document.querySelector('[data-dm-dialog]'));
+await click('[data-dm=report-message]');const report=document.querySelector('[data-dm-report]');report.elements.reason.value='Synthetic report';report.requestSubmit();await wait(()=>state.ops.includes('report'));await wait(()=>!document.querySelector('[data-dm-dialog]'));
+check(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal overflow');await click('[data-dm=chat-menu]');window.confirm=()=>true;await click('[data-dm=block]');await wait(()=>composer.hidden);check(state.ops.includes('block'),'Blocking');
+verifySplit(); result.textContent='PASS: split layout at '+innerWidth+'px before and after chat selection, send, read, message escaping, invite, report and block.';result.style.color='#d6f5bf';
+}catch(e){result.textContent='FAIL: '+e.message;result.style.color='#ffb2c0';}})();
+</script></body></html>
