@@ -85,12 +85,9 @@ const celebrations = (() => {
  }
  let audioContext;
  function unlockSound() {
-  const Context = window.AudioContext || window.webkitAudioContext;
-  if (!Context) return;
-  audioContext ||= new Context();
-  if (audioContext.state !== 'running') audioContext.resume().catch(()=>{});
+  audioContext = repbookSounds.unlock();
  }
- for (const event of ['pointerup','click','keydown']) document.addEventListener(event,unlockSound,true);
+ for (const event of ['pointerup','touchend','click','keydown']) document.addEventListener(event,unlockSound,true);
  const buffers = new Map();
  async function playClip(clip, valid, after = 0) {
   const ctx = audioContext;
@@ -102,7 +99,7 @@ const celebrations = (() => {
    const source = ctx.createBufferSource();
    source.buffer = buffer;
    source.connect(ctx.destination);
-   source.onended = () => source.disconnect();
+   source.onended = repbookSounds.withPlaybackAudio(source);
    source.start(ctx.currentTime + after);
    return true;
   } catch { buffers.delete(clip); return false; }
@@ -471,6 +468,7 @@ async function notifyActivity(previous,key){
  if(!activityAlerts().some(row=>!previous.has(row.key)&&!read.has(row.key)))return;
  try{
   const worker=await navigator.serviceWorker.getRegistration();
+  if(!document.hidden)repbookSounds.bell();
   if(worker?.active&&key===deviceKey()&&enabled())await worker.showNotification('Repbook',{body:'You have new activity. Tap the bell to see it.',tag:'repbook-activity'});
  }catch{/* In-app alerts remain available. */}
 }
@@ -484,6 +482,10 @@ function showAlerts(){
    `<p><a class="btn-outline" href="#/repbook/member/${esc(row.actor)}">${label}</a></p>`;
  }).join('');
  const alertsDialog=openDialog('<h2>Notifications</h2><p role="status" data-device-status></p><button type="button" class="btn-outline" data-device-toggle hidden></button>'+(list||'<p>No notifications yet.</p>'),'Notifications');
+ const test=document.createElement('button');
+ test.type='button';test.className='btn-outline';test.textContent='Test sound';
+ test.onclick=repbookSounds.test;
+ alertsDialog.querySelector('h2').after(test);
  deviceControls(alertsDialog);
  try{localStorage.setItem('repbook-alerts/'+community.identity(),JSON.stringify(rows.map(row=>row.key)))}catch{}
  document.querySelector('[data-vs="alerts"]').outerHTML=alertsButton();
@@ -1739,7 +1741,7 @@ document.addEventListener('click',async e=>{
   if(action==='follow'||action==='like'){
    if(b.disabled)return;b.disabled=true;
    try{
-    if(action==='follow'){await community.follow(id,data.following.includes(id));await refreshCommunity()}
+    if(action==='follow'){const removing=data.following.includes(id),chime=removing?null:repbookSounds.follow();await community.follow(id,removing);chime?.();await refreshCommunity()}
     else{const liked=data.likes.includes(id);const sound=liked?null:repbookSounds.rep();await community.like(id,liked);sound?.();likeCounts.set(id,Math.max(0,(likeCounts.get(id)||0)+(liked?-1:1)));const ids=(reactors.get(id)||[]).filter(person=>person!=='me');
       if(!liked)ids.push('me');
       reactors.set(id,ids);
