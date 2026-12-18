@@ -114,7 +114,7 @@ assert(wings.includes('src="'+iconURL+'"'));
 assert(social.includes('src="'+iconURL+'"'));
 assert(read('repbook-messenger.css').includes("background:url('"+iconURL+"')"));
 for(const name of ['repbook-messenger.js']){
- assert(read('index.html').includes(name+'?v=wingedbubble5'));
+ assert(read('index.html').includes(name+'?v=feather5'));
 }
 const wingAsset=readFileSync(new URL('../assets/messenger-wing.png',import.meta.url));
 assert.equal(wingAsset.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
@@ -124,7 +124,7 @@ assert.equal(wingAsset.readUInt32BE(20),306);
 console.log('PASS: approved transparent Wings emblem and cache-busted navigation, profile, chat header/placeholder and watermark references.');
 
 // Keep the solid Wings emblem balanced with neighbouring toolbar glyphs, without resizing other placements.
-assert(read('index.html').includes('repbook-messenger.css?v=wingedbubble5-toolbar2'));
+assert(read('index.html').includes('repbook-messenger.css?v=wingedbubble5-toolbar3'));
 assert(read('repbook-messenger.css').includes('.rep-header-actions .dm-navlink .dm-wing{width:20px;height:20px}'));
 assert(read('repbook-messenger.css').includes('.dm-navlink .dm-wing{width:31px;height:28px;'));
 console.log('PASS: Repbook toolbar logo uses a scoped 20 × 20px size; profile and messenger logo sizes unchanged.');
@@ -135,5 +135,5 @@ const toolbarActions=['${alertsButton()}','aria-label="Find people"','aria-label
 const actionPositions=toolbarActions.map(action=>introLine.indexOf(action));
 assert(actionPositions.every(pos=>pos>=0));
 assert.deepEqual(actionPositions,[...actionPositions].sort((a,b)=>a-b));
-assert(read('index.html').includes('vault-social.3ef5f6b6.js?v=wingedbubble5-toolbar3'));
+assert(read('index.html').includes('vault-social.3ef5f6b6.js?v=audio7'));
 console.log('PASS: Repbook toolbar order is Notifications, Find people, Create post, Wings.');
