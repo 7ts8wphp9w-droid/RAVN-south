@@ -3,14 +3,16 @@ const profileAwardKeys=['badges','bronze','silver','gold','platinum'];
 function profileAwardCounts(data=arenaTrophyData()){
  return {badges:data.badges,bronze:data.steps.reduce((n,x)=>n+x.bronze,0),silver:data.steps.reduce((n,x)=>n+x.silver,0),gold:data.steps.reduce((n,x)=>n+x.gold,0),platinum:data.platinum?1:0};
 }
-function hiddenHonoursDisplay(){
- const owned=new Set(Array.isArray(s.hiddenHonours)?s.hiddenHonours:[]);
+function hiddenHonoursDisplay(ids=s.hiddenHonours,earnedOnly=false){
+ const owned=new Set(Array.isArray(ids)?ids:[]);
  const honours=[['gym-rat','Gym Rat'],['the-goat','The Goat'],['the-raven','The Raven']].map(([id,name],index)=>{
   const earned=owned.has(id);
+  if(earnedOnly&&!earned)return '';
   const title=earned?name:`Hidden honour ${index+1}`;
   const artwork=earned?`<span class="hidden-honour-art"><img src="./assets/hidden-honours/${id}.webp" alt="" loading="lazy"></span>`:'<span class="hidden-honour-shadow" aria-hidden="true"></span>';
   return `<div class="hidden-honour" role="listitem" aria-label="${title}: ${Number(earned)} owned">${artwork}<b aria-hidden="true">${Number(earned)}</b>${earned?`<small aria-hidden="true">${name}</small>`:''}</div>`;
  }).join('');
+ if(!honours)return '';
  return `<section class="hidden-honours" aria-label="Hidden Honours"><h3 class="hidden-honours-title">Hidden Honours</h3><div class="hidden-honours-row" role="list">${honours}</div></section>`;
 }
 function awardGallery({steps=arenaTrophyData().steps,platinum=arenaTrophyData().platinum,linkToAchievements=false,showHiddenHonours=true}={}){

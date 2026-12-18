@@ -1243,7 +1243,7 @@ async function loadMemberAwards(panel){
   if(error)throw error;
   if(!awards){panel.remove();return}
   const steps=trophySteps.map(([id,name])=>({...awards.steps.find(row=>row.name===name),id}));
-  panel.innerHTML='<h2>Badges and trophies</h2>'+awardGallery({steps,platinum:awards.platinum,showHiddenHonours:false});
+  panel.innerHTML='<h2>Badges and trophies</h2>'+awardGallery({steps,platinum:awards.platinum,showHiddenHonours:false})+hiddenHonoursDisplay(awards.honours||[],true);
  }catch{
   panel.textContent='Could not load awards. ';
   const retry=document.createElement('button');
