@@ -1,8 +1,8 @@
 /* Approved emoji sprite shared by the social and Wings pickers. */
 .ravn-neon-emoji,.ravn-neon-emoji.rep-feeling-emoji {
  display:inline-block; flex:none; width:24px; height:24px; vertical-align:middle;
- background:url('./assets/ravn-neon-emojis.webp?v=approved65') no-repeat;
- background-size:1000% 700%; border-radius:6px; box-sizing:border-box;
+ background:url('./assets/ravn-neon-emojis-transparent.webp?v=1') no-repeat;
+ background-size:1000% 700%; border-radius:0; box-sizing:border-box;
 }
 .rep-feeling-picker .ravn-neon-emoji.rep-feeling-emoji {width:42px;height:42px}
 .rep-feeling-categories {grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
@@ -23,7 +23,7 @@
 .ravn-emoji-draft-code {visibility:hidden}
 .ravn-emoji-draft-glyph .ravn-neon-emoji,.ravn-emoji-draft-glyph .rep-feeling-emoji {
  position:absolute;top:50%;left:50%;width:1.15em;max-width:100%;height:1.15em;
- transform:translate(-50%,-50%);border-radius:3px;
+ transform:translate(-50%,-50%);border-radius:0;
 }
 .dm-compose .ravn-emoji-editor {flex:1;min-width:0;width:0}
 .dm-compose .ravn-emoji-editor textarea {width:100%;line-height:1.45;font-size:16px}

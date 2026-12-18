@@ -61,3 +61,17 @@ assert.equal(count(layout),65);
 assert.equal((layout.match(/data-dm="insert-emoji"/g)||[]).length,65);
 assert(layout.includes('name="body"'));
 console.log('PASS: real Wings composer layout contains all 65 approved buttons.');
+// The approved sheet must contain real transparency, not a black/purple square.
+const emojiCSS=read('ravn-neon-emojis.css');
+assert(emojiCSS.includes('assets/ravn-neon-emojis-transparent.webp'));
+assert(read('index.html').includes('ravn-neon-emojis.css?v=transparent65'));
+const sprite=readFileSync(new URL('../assets/ravn-neon-emojis-transparent.webp',import.meta.url));
+assert.equal(sprite.toString('ascii',0,4),'RIFF');
+assert.equal(sprite.toString('ascii',8,12),'WEBP');
+assert.equal(sprite.toString('ascii',12,16),'VP8L');
+assert.equal(sprite[20],0x2f);
+const dimensions=sprite.readUInt32LE(21);
+assert.equal((dimensions&0x3fff)+1,960);
+assert.equal(((dimensions>>>14)&0x3fff)+1,672);
+assert.equal((dimensions>>>28)&1,1,'Transparent emoji artwork must use an alpha channel');
+console.log('PASS: transparent lossless WebP has the expected 10 × 7 sprite grid and alpha channel.');
