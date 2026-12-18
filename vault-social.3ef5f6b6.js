@@ -1066,12 +1066,12 @@ window.ravnRepbookWrap=wrap;
 function visibleFeedPosts(){
  return [...data.posts,...samples].filter(item=>item.type==='post'&&(tab!=='following'||data.following.includes(item.author)));
 }
-function home(){const items=visibleFeedPosts();return wrap(`<div class="vs-layout repbook-feed"><div class="rep-main"><button class="card vs-composer" data-vs="create">${portrait('me')}<span>Share a win or start a conversation…</span>${icon('photo')}</button>${storyStrip({showReels:true})}<div class="vs-filters" aria-label="Feed filter"><button data-vs="filter" data-tab="all" aria-pressed="${tab==='all'}">${icon('feed')} Community</button><button data-vs="filter" data-tab="following" aria-pressed="${tab==='following'}">${icon('people')} Following</button></div>${items.length?items.map(post).join(''):'<div class="card vs-empty"><h3>Your feed starts here</h3><a class="btn-outline" href="#/repbook/members">Find people to follow</a></div>'}</div><aside class="vs-sidebar rep-profile-side">${window.repbookMemberSummary?.()||''}<a class="rep-glass rep-rank" href="#/repbook/journal">${icon('journal')} Journal</a></aside></div>`)}
+function home(){const items=visibleFeedPosts();return wrap(`<div class="vs-layout repbook-feed"><div class="rep-main"><button class="card vs-composer" data-vs="create">${portrait('me')}<span>Share a win or start a conversation…</span>${icon('photo')}</button>${storyStrip({showReels:true})}<div class="vs-filters" aria-label="Feed filter"><button data-vs="filter" data-tab="all" aria-pressed="${tab==='all'}">${icon('feed')} Community</button><button data-vs="filter" data-tab="following" aria-pressed="${tab==='following'}">${icon('people')} Following</button></div>${items.length?ravnAds.slots(items,post,'feed'):'<div class="card vs-empty"><h3>Your feed starts here</h3><a class="btn-outline" href="#/repbook/members">Find people to follow</a></div>'}</div><aside class="vs-sidebar rep-profile-side">${window.repbookMemberSummary?.()||''}<a class="rep-glass rep-rank" href="#/repbook/journal">${icon('journal')} Journal</a></aside></div>`)}
 function reels(){
  const items=data.posts.filter(x=>x.type==='reel');
  return wrap(`${storyStrip({showPersonalMedia:false})}
   <div class="sectionhead"><div><h2>REELS</h2></div><button class="btn-outline" type="button" data-vs="analytics">Analytics</button></div>
-  <div class="vs-reels">${items.length?items.map(post).join(''):'<p class="mini">Nothing yet…</p>'}</div>`);
+  <div class="vs-reels">${items.length?ravnAds.slots(items,post,'reels'):'<p class="mini">Nothing yet…</p>'}</div>`);
 }
 function sharedMediaView(route){
  const item=[...data.posts,...data.stories].find(entry=>entry.id===route.id&&shareSection(entry)===route.section&&mediaAvailable(entry));
@@ -1292,7 +1292,7 @@ function profileView(id='me'){
    ${own?'':memberSafety.report(id)}${own?'':`<a class="rep-glass dm-navlink" href="#/repbook/messenger/${esc(id)}" aria-label="Message member"><img class="dm-wing" src="./assets/messenger-wing.png?v=wingedbubble5" alt=""></a>`}
    ${own?'':`<button class="btn" data-vs="follow" data-id="${id}" aria-pressed="${data.following.includes(id)}">${data.following.includes(id)?'Following':'Follow'}</button>`}
   </div>
-  ${own?profileProgress()+ownerPanel()+'<button class="btn-outline" type="button" data-logout>Log out</button>':''}
+  ${own?profileProgress()+ravnAds.preferences()+(!ravnAds.native()?'<a class="btn-outline" href="#/advertise">Advertising dashboard</a>':'')+ownerPanel()+'<button class="btn-outline" type="button" data-logout>Log out</button>':''}
   ${own?'':`<div class="member-collection">
    <button type="button" class="btn-outline" style="width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px" data-award-toggle="${esc(id)}" aria-expanded="false" aria-controls="member-collection">
    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 6 5 6m11-6h4q0 6-5 6M12 14v6m-5 1h10"/></svg>
@@ -1310,7 +1310,7 @@ render=function(){
  const p=path(),shared=sharedMediaRoute(p);
  const isMessenger=window.repbookMessenger.isRoute();
  document.body.classList.toggle('dm-active',isMessenger);
- if(isMessenger){document.querySelector('main.page').innerHTML=window.repbookMessenger.layout(navBar());document.title='ravnsouth · Messenger';window.repbookMessenger.mount();return;}
+ if(isMessenger){ravnAds.clear();document.querySelector('main.page').innerHTML=window.repbookMessenger.layout(navBar());document.title='ravnsouth · Messenger';window.repbookMessenger.mount();return;}
  if(s.joined)window.repbookMessenger.sync();
  const custom=shared?sharedMediaView(shared):
   p==='/repbook/reels'?reels():
@@ -1578,6 +1578,7 @@ const feedViewObserver=new IntersectionObserver(entries=>{
  }
 },{threshold:0.5});
 function hydrate(){
+ void ravnAds.load().catch(()=>{});
  void checkPaidCoach().catch(()=>{});
  document.querySelectorAll('[data-connections]').forEach(button=>{
   button.onclick=()=>showConnections(button.dataset.member,button.dataset.connections);
