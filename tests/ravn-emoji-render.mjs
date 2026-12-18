@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 const ctx={window:{}};vm.createContext(ctx);vm.runInContext(read('ravn-neon-emojis.js'),ctx);
-const {entries,byValue,art,render,renderDraft}=ctx.window.ravnEmoji;
+const {entries,byValue,art,render,renderSingle,renderMessage,renderDraft}=ctx.window.ravnEmoji;
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 assert.equal(entries.length,65);
 assert.equal(new Set(entries.map(e=>e.name)).size,65);
@@ -29,7 +29,7 @@ assert.equal(render('💪',escape),art(entries.find(e=>e.name==='Strong')));
 const wings=read('repbook-messenger.js'),social=read('vault-social.3ef5f6b6.js');
 assert(wings.includes("bindDraft(root().querySelector('[data-dm-form] textarea'),H)"));
 assert(wings.includes("rpc('send',{chat,body,nonce})"));
-assert(wings.includes("window.ravnEmoji.render(m.body,H)"));
+assert(wings.includes("window.ravnEmoji.renderMessage(m.body,H)"));
 assert(wings.includes("window.ravnEmoji.render(c.last?.body"));
 assert(social.includes('renderCommentText(comment.text)'));
 assert(social.includes('community.comment(item.id,text,replyId)'));
@@ -37,7 +37,7 @@ assert(social.includes('window.ravnEmoji.bindDraft(input,esc'));
 assert(social.includes('community.post(fields,existing?.id)'));
 assert(social.includes('body:text||'));
 assert(social.includes('mentionText(postBodyText(x))'));
-assert(read('index.html').includes('ravn-neon-emojis.js?v=displayfix2'));
+assert(read('index.html').includes('ravn-neon-emojis.js?v=singleemoji1'));
 console.log('PASS: 65 distinct approved cells, exact Unicode mapping, adjacent and mixed text rendering, draft artwork and escaped HTML, both composer and send integrations.');
 // Execute the actual Repbook module in an isolated, non-networked DOM stub.
 // This verifies the picker and both posted/draft renderers, not just the shared table.
@@ -64,7 +64,7 @@ console.log('PASS: real Wings composer layout contains all 65 approved buttons.'
 // The approved sheet must contain real transparency, not a black/purple square.
 const emojiCSS=read('ravn-neon-emojis.css');
 assert(emojiCSS.includes('assets/ravn-neon-emojis-transparent.webp'));
-assert(read('index.html').includes('ravn-neon-emojis.css?v=transparent65'));
+assert(read('index.html').includes('ravn-neon-emojis.css?v=singleemoji1'));
 const sprite=readFileSync(new URL('../assets/ravn-neon-emojis-transparent.webp',import.meta.url));
 assert.equal(sprite.toString('ascii',0,4),'RIFF');
 assert.equal(sprite.toString('ascii',8,12),'WEBP');
@@ -75,3 +75,32 @@ assert.equal((dimensions&0x3fff)+1,960);
 assert.equal(((dimensions>>>14)&0x3fff)+1,672);
 assert.equal((dimensions>>>28)&1,1,'Transparent emoji artwork must use an alpha channel');
 console.log('PASS: transparent lossless WebP has the expected 10 × 7 sprite grid and alpha channel.');
+
+// Standalone sent emoji scales up without affecting drafts, lists or mixed text.
+const large=s=>s.includes('class="ravn-single-emoji"');
+for(const {emoji} of entries){
+ assert(large(renderMessage(emoji,escape)),emoji);
+ assert(large(renderMessage(' '+emoji+' ',escape)),emoji);
+ assert.equal(count(renderMessage(emoji,escape)),1);
+ assert(large(rep.renderCommentText(emoji)),emoji);
+ assert(large(rep.mentionText(emoji)),emoji);
+ assert(!large(rep.renderCommentText(emoji,true)),emoji);
+ assert(!large(renderDraft(emoji,escape)),emoji);
+ assert(!large(render(emoji,escape)),emoji);
+ assert(!large(renderMessage('Good '+emoji,escape)),emoji);
+ assert(!large(renderMessage(emoji+' '+emoji,escape)),emoji);
+ assert(!large(rep.renderCommentText('Good '+emoji)),emoji);
+ assert(!large(rep.mentionText(emoji+' '+emoji)),emoji);
+}
+for(const emoji of ['😂','👍🏽','👨‍👩‍👧‍👦','🇬🇧','1️⃣','🏴','💪']){
+ assert(large(renderMessage(emoji,escape)),emoji);
+ assert(large(rep.renderCommentText(emoji)),emoji);
+}
+for(const text of ['plain','1','<img>','😂😂','🔥🔥','😂 👍🏽','', 'Hi 😀🔥']){
+ assert.equal(renderSingle(text,escape),null,text);
+ assert(!large(rep.renderCommentText(text)),text);
+}
+assert(large(rep.renderCommentText('🤤'))); // legacy Repbook feeling
+assert(!large(rep.renderCommentText('🤤',true)));
+assert(emojiCSS.includes('.ravn-single-emoji>'));
+console.log('PASS: enlarged standalone emoji (65 custom designs, legacy and native emoji); normal inline, multiple, preview and draft rendering.');

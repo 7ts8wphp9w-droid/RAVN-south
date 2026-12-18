@@ -33,3 +33,16 @@
 .rep-post-emojis {max-height:min(270px,34dvh);overflow:auto;overscroll-behavior:contain}
 .rep-post-emojis[hidden] {display:none!important}
 .vs-post-text .ravn-neon-emoji {width:1.5em;height:1.5em}
+
+/* Standalone sent emoji: keep artwork transparent and leave text, drafts,
+   picker buttons, conversation previews and bubble timestamps unchanged. */
+.ravn-single-emoji {
+ display:inline-flex;align-items:center;justify-content:center;
+ font-size:clamp(48px,16vw,64px);line-height:1.05;vertical-align:middle;
+ max-width:100%;
+}
+.ravn-single-emoji>.ravn-neon-emoji,
+.ravn-single-emoji>.rep-feeling-emoji,
+.ravn-single-emoji>.ravn-neon-emoji.rep-feeling-emoji {
+ width:1em;height:1em;max-width:100%;aspect-ratio:1;border-radius:0;
+}

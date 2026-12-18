@@ -630,6 +630,7 @@ async function shareMedia(item,opener){
  dialog.showModal();
 }
 function renderCommentText(text,draft=false){
+ if(!draft){const single=window.ravnEmoji.renderSingle(text,esc,feelingsByEmoji,choice=>feelingArt(choice,true));if(single)return single;}
  return String(text??'').split(feelingEmojiPattern).map(part=>{
   const choice=feelingsByEmoji.get(part);
   if(!choice)return esc(part);
@@ -922,7 +923,7 @@ function installPlayback(dialog,item,video,feedItems){
 function mediaActions(item){const kind=item.type,items=kind==='story'?activeStories():data.posts.filter(x=>x.type==='reel'&&x.author==='me');openDialog(`<h2>YOUR ${kind.toUpperCase()}</h2>${media(item)}<p class="vs-post-text">${window.ravnEmoji.render(item.text,esc)}</p>${tagLinks(item)}<div class="vs-actions"><button class="btn" data-vs="edit-item" data-kind="${kind}" data-id="${item.id}">Edit ${kind}</button><button class="btn-outline" data-vs="replace-item" data-kind="${kind}" data-id="${item.id}">Choose new ${item.arenaMode?'video':'photo or video'}</button><button class="btn-soft" data-vs="remove-item" data-kind="${kind}" data-id="${item.id}">Remove ${kind}</button></div><div class="vs-media-list">${items.length>1?items.map((x,i)=>`<button class="vs-media-edit" data-vs="media-menu" data-kind="${kind}" data-id="${x.id}" ${x.id===item.id?'aria-current="true"':''}>${esc(x.text||`${kind==='story'?'Story':'Reel'} ${i+1}`)}</button>`).join(''):''}</div><button class="btn-outline" data-vs="add-media" data-kind="${kind}">Add another ${kind}</button>`, 'Edit '+kind);hydrate()}
 const cleanTags=tags=>[...new Set(Array.isArray(tags)?tags:[])].filter(id=>people.some(p=>p.id===id));
 function mentionedIds(text){return cleanTags(Array.from(String(text||'').matchAll(/(?:^|[^a-z0-9_])@([a-z0-9_]+)\b/gi),match=>match[1].toLowerCase()))}
-function mentionText(text){return String(text??'').split(feelingEmojiPattern).map(part=>feelingsByEmoji.has(part)?feelingArt(feelingsByEmoji.get(part),true):esc(part).replace(/(^|[^a-z0-9_])@([a-z0-9_]+)\b/gi,(match,prefix,id)=>people.some(p=>p.id===id.toLowerCase())?`${prefix}<a class="rep-mention-link" href="#/repbook/member/${id.toLowerCase()}">@${id}</a>`:match)).join('')}
+function mentionText(text){return window.ravnEmoji.renderSingle(text,esc,feelingsByEmoji,choice=>feelingArt(choice,true))??String(text??'').split(feelingEmojiPattern).map(part=>feelingsByEmoji.has(part)?feelingArt(feelingsByEmoji.get(part),true):esc(part).replace(/(^|[^a-z0-9_])@([a-z0-9_]+)\b/gi,(match,prefix,id)=>people.some(p=>p.id===id.toLowerCase())?`${prefix}<a class="rep-mention-link" href="#/repbook/member/${id.toLowerCase()}">@${id}</a>`:match)).join('')}
 function bindMentions(dialog){
  const input=dialog.querySelector('#vs-text'),suggestions=dialog.querySelector('.rep-mention-suggestions');
  function suggest(){

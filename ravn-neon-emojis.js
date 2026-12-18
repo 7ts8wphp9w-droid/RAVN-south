@@ -12,6 +12,19 @@ function art(choice,describe=true,classes=''){
 function render(text,escape){
  return String(text??'').split(pattern).map(part=>byValue.has(part)?art(byValue.get(part)):escape(part)).join('');
 }
+// A sent message gets the larger treatment only when its entire trimmed body
+// is one approved emoji (including the multi-code-point elemental designs),
+// one legacy feeling, or a single native emoji grapheme.
+const singleNative=/^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F)(?:\uFE0F|\p{Emoji_Modifier})*(?:\u200D(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:\uFE0F|\p{Emoji_Modifier})*)*(?:[\u{E0020}-\u{E007E}]+\u{E007F})?)$/u;
+function renderSingle(text,escape,choices=byValue,renderChoice=choice=>art(choice)){
+ const value=String(text??'').trim();
+ if(choices.has(value))return '<span class="ravn-single-emoji">'+renderChoice(choices.get(value))+'</span>';
+ if(singleNative.test(value))return '<span class="ravn-single-emoji">'+escape(value)+'</span>';
+ return null;
+}
+function renderMessage(text,escape){
+ return renderSingle(text,escape)??render(text,escape);
+}
 // Retain native Unicode in the editable field and database; mirror it with artwork
 // while typing. The invisible native glyph reserves the real cursor/selection width.
 function draftGlyph(value,markup,escape){
@@ -63,5 +76,5 @@ function bindDraft(input,escape,renderText=renderDraft,containsArt=value=>value.
  update();
  return update;
 }
-window.ravnEmoji=Object.freeze({entries,byValue,pattern,art,render,renderDraft,draftGlyph,bindDraft});
+window.ravnEmoji=Object.freeze({entries,byValue,pattern,art,render,renderSingle,renderMessage,renderDraft,draftGlyph,bindDraft});
 })();
