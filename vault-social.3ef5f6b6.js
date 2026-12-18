@@ -1131,10 +1131,10 @@ function reelCharts(host,rows){
   const points=values.map((v,i)=>x(i)+','+y(v)).join(' ');
   const peak=values.indexOf(Math.max(...values));
   host.querySelector('[data-trend]').innerHTML=`<svg viewBox="0 0 300 124" width="100%" role="group" aria-label="${k} per reel">
-   <path d="M16 27H284M16 65H284M16 104H284" stroke="#514359"/>
+   <defs><radialGradient id="rc-pearl" cx="32%" cy="25%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#f5effb"/><stop offset="1" stop-color="#b8a8ca"/></radialGradient></defs><path d="M16 27H284M16 65H284M16 104H284" stroke="#514359"/>
    <polyline points="${points}" stroke="#d6a5fa" stroke-width="2.5" fill="none"/>
    ${values.map((v,i)=>`<g data-point="${recent.length-1-i}" tabindex="0" role="button" aria-label="${label(recent[i])}, ${fmt(v)} ${k}">
-    <circle cx="${x(i)}" cy="${y(v)}" r="${recent[i]===row?6:4}" fill="${recent[i]===row?'#e2dce9':'#edd5ff'}"/>
+    <circle cx="${x(i)}" cy="${y(v)}" r="${recent[i]===row?6:4}" fill="${recent[i]===row?'url(#rc-pearl)':'#edd5ff'}"/>
     <rect x="${x(i)-14}" y="0" width="28" height="123" fill="transparent"/></g>`).join('')}
    <text x="${x(peak)}" y="16" text-anchor="${peak===0?'start':peak===values.length-1?'end':'middle'}" fill="#fff" font-size="12" pointer-events="none">${fmt(values[peak])}</text></svg>
    <div class="rc-head mini"><span>${stamp(recent[0])}</span><span>${recent.length>1?stamp(recent.at(-1)):''}</span></div>`;
