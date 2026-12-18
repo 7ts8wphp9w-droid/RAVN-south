@@ -1241,7 +1241,7 @@ async function loadMemberAwards(panel){
   const {data:awards,error}=await community.client.rpc('repbook_mutual_awards',{member_id:id});
   if(!panel.isConnected||viewer!==community.identity())return;
   if(error)throw error;
-  if(!awards){panel.remove();return}
+  if(!awards){panel.textContent='Trophies and badges are private. You both need to follow each other to view them.';return}
   const steps=trophySteps.map(([id,name])=>({...awards.steps.find(row=>row.name===name),id}));
   panel.innerHTML='<h2>Badges and trophies</h2>'+awardGallery({steps,platinum:awards.platinum,showHiddenHonours:false})+hiddenHonoursDisplay(awards.honours||[],true);
  }catch{
@@ -1270,7 +1270,11 @@ function profileView(id='me'){
    ${own?'':`<button class="btn" data-vs="follow" data-id="${id}" aria-pressed="${data.following.includes(id)}">${data.following.includes(id)?'Following':'Follow'}</button>`}
   </div>
   ${own?profileProgress()+ownerPanel()+'<button class="btn-outline" type="button" data-logout>Log out</button>':''}
-  ${!own&&data.following.includes(id)&&allFollows.some(f=>f.follower_id===id&&f.followed_id===community.identity())?`<section class="rep-trophy-page" data-member-awards="${esc(id)}" aria-live="polite">Loading awards…</section>`:''}
+  ${own?'':`<div class="member-collection">
+   <button type="button" class="btn-outline" style="width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px" data-award-toggle="${esc(id)}" aria-expanded="false" aria-controls="member-collection">
+   <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 6 5 6m11-6h4q0 6-5 6M12 14v6m-5 1h10"/></svg>
+   Trophies &amp; Badges <span aria-hidden="true">+</span></button>
+   <div id="member-collection" aria-live="polite"></div></div>`}
   <h2 class="vs-posts-title">${own?'MY POSTS':'POSTS'}</h2>
   ${posts.length?posts.map(post).join(''):'<div class="card"><p>Your posts and reels will appear here.</p><button class="btn-outline" data-vs="create">Create a post</button></div>'}`);
 }
@@ -1551,8 +1555,21 @@ const feedViewObserver=new IntersectionObserver(entries=>{
  }
 },{threshold:0.5});
 function hydrate(){
- const panel=document.querySelector('[data-member-awards]');
- if(panel&&!panel.dataset.started){panel.dataset.started='1';loadMemberAwards(panel)}
+ const toggle=document.querySelector('[data-award-toggle]');
+ if(toggle)toggle.onclick=()=>{
+  const host=document.getElementById('member-collection');
+  const open=toggle.getAttribute('aria-expanded')!=='true';
+  toggle.setAttribute('aria-expanded',String(open));
+  toggle.lastElementChild.textContent=open?'−':'+';
+  host.replaceChildren();
+  if(!open)return;
+  const panel=document.createElement('section');
+  panel.className='rep-trophy-page';
+  panel.dataset.memberAwards=toggle.dataset.awardToggle;
+  panel.textContent='Loading awards…';
+  host.append(panel);
+  loadMemberAwards(panel);
+ };
  feedViewObserver.disconnect();
  document.querySelectorAll('article [data-reel-views]').forEach(label=>feedViewObserver.observe(label));
  document.querySelectorAll('[data-media]').forEach(loadTile)}
