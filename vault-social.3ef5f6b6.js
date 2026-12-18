@@ -1578,6 +1578,7 @@ const feedViewObserver=new IntersectionObserver(entries=>{
  }
 },{threshold:0.5});
 function hydrate(){
+ void checkPaidCoach().catch(()=>{});
  document.querySelectorAll('[data-connections]').forEach(button=>{
   button.onclick=()=>showConnections(button.dataset.member,button.dataset.connections);
  });

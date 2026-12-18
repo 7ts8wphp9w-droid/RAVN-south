@@ -150,11 +150,12 @@ function groups(){let gs=['Strength & Training','Nutrition Together','Mindset & 
 function messages(){return pageHero('MESSAGING','CONNECTION STARTS WITH A CONVERSATION.','Preview how your member messaging space will look.')+section('YOUR MESSAGES',`<div class="grid cols2">${card(`<h3>DEMO CONVERSATION</h3><div id="messageChat" class="chat">${[{from:'Jack',text:'Welcome to your RAVN South inbox. Real member messaging will become available when secure accounts are connected.'},...s.messages].map(m=>`<div class="bubble ${m.from==='You'?'me':''}">${esc(m.text)}</div>`).join('')}</div><div class="chatinput"><input id="messageText" placeholder="Write a demo message..." maxlength="400"><button class="btn" data-action="message">Send</button></div>`)}${card(`<h3>PRIVACY FIRST</h3><p>In the finished Repbook, members will control who can contact them and what profile information is visible.</p><p class="mini">This messaging panel is local-only: no real message will be sent to another person.</p>${btn('/settings','Privacy settings',true)}`)}</div>`) }
 function coaches(){return pageHero('MEET YOUR COACHES','TWO SPECIALITIES. ONE JOURNEY.','Jack supports training and nutrition questions. Jill supports mentality and the five-step program to mentality.')+section('COACH JACK & COACH JILL',btn('/membership','Compare subscriptions',true)+`<div class="approved-coach-grid">${['jack','jill'].map((who,i)=>`<a class="approved-coach-card approved-coach-${who}" href="#/coach/${who}" aria-label="Talk to Coach ${who==='jack'?'Jack — training and nutrition':'Jill — mentality and mindset'}"><img src="${A}${who==='jack'?'coaches-snow-approved.webp':'coaches-sunrise-approved.webp'}" alt="" aria-hidden="true"><span class="visually-hidden">COACH ${who.toUpperCase()} · ${i===0?'Training & nutrition':'Mentality & mindset'} · Talk to ${who==='jack'?'Jack':'Jill'}</span></a>`).join('')}</div>`)}
 const coachOpeners={jack:'Hi, I’m Coach Jack. Want help with training consistency, technique or planning a session?',jill:'Hi, I’m Coach Jill. What’s motivating you right now, and what feels hardest about staying consistent?'};
-function coachPage(who){if(!['jack','jill'].includes(who))return notFound();let isJ=who==='jill';let prompts=isJ?['I struggle with motivation','I feel disappointed after a setback','How do the Five Steps work?']:['Help me start training','How can I progress safely?','How do I stay consistent?'];return pageHero(`COACH ${who.toUpperCase()}`,isJ?'MENTALITY · REFLECTION · FIVE STEPS':'TRAINING · TECHNIQUE · PROGRESSION',isJ?'Explore your goals, mindset and reasons for change.':'Work through practical training questions and build your confidence.')+section('YOUR COACHING SPACE',btn('/membership','Compare subscriptions',true)+`<div class="grid cols2">${card(`<div class="coach-head">${isJ?`<div class="approved-coach-card approved-coach-jill jill-coaching-background"><img src="${A}coaches-sunrise-approved.webp" alt="Coach Jill with the agreed sunrise, mountains and lake background"></div>`:`<img class="coach-portrait jack-snow-portrait" src="${A}coach-jack-snow-portrait.webp" alt="Coach Jack in his RAVN South hoodie against snowy mountain peaks">`}<div><h3>COACH ${who.toUpperCase()}</h3><p class="mini">${premiumSandbox.enabled()?'Owner AI preview · Sending a question uses the OpenAI API and may incur charges. Your question and recent chat are sent to OpenAI. Leave out personal and medical details.':'Guided demo · not a live AI coach'}</p></div></div><div class="line"></div><div class="chat" id="coachChat" role="log" aria-live="polite"><div class="bubble">${coachOpeners[who]}</div></div><div class="chatinput"><input id="coachInput" maxlength="350" placeholder="Ask a question..."><button class="btn" data-action="coach" data-who="${who}">Send</button></div><div class="tabs" style="margin-top:15px">${prompts.map(t=>`<button class="btn-soft small" data-action="coach-quick" data-who="${who}" data-question="${esc(t)}">${t}</button>`).join('')}</div>`)}${card(`<h3>YOUR COACH'S FOCUS</h3>${isJ?`<p>Jill works through the five-step program to mentality with open questions, helping you understand the motivation behind your actions.</p>${pillars.map(p=>`<div class="list-row">${p[0]} <span class="muted"></span></div>`).join('')}`:`<p>Jack focuses on practical training choices and reinforcing safe, sustainable routines.</p>${programData.map(p=>`<div class="list-row">${p.title} <a href="#/training/${p.id}">View</a></div>`).join('')}`}<p class="mini">${premiumSandbox.enabled()?'AI can make mistakes. For general coaching only. This is not medical care or crisis support.':'This free demo uses scripted replies. No messages are sent to AI.'}</p>`)} </div>`)}
+function coachPage(who){if(!['jack','jill'].includes(who))return notFound();let isJ=who==='jill';let prompts=isJ?['I struggle with motivation','I feel disappointed after a setback','How do the Five Steps work?']:['Help me start training','How can I progress safely?','How do I stay consistent?'];return pageHero(`COACH ${who.toUpperCase()}`,isJ?'MENTALITY · REFLECTION · FIVE STEPS':'TRAINING · TECHNIQUE · PROGRESSION',isJ?'Explore your goals, mindset and reasons for change.':'Work through practical training questions and build your confidence.')+section('YOUR COACHING SPACE',btn('/membership','Compare subscriptions',true)+`<div class="grid cols2">${card(`<div class="coach-head">${isJ?`<div class="approved-coach-card approved-coach-jill jill-coaching-background"><img src="${A}coaches-sunrise-approved.webp" alt="Coach Jill with the agreed sunrise, mountains and lake background"></div>`:`<img class="coach-portrait jack-snow-portrait" src="${A}coach-jack-snow-portrait.webp" alt="Coach Jack in his RAVN South hoodie against snowy mountain peaks">`}<div><h3>COACH ${who.toUpperCase()}</h3><p class="mini">${premiumSandbox.enabled()?'Owner AI preview · Sending a question uses the OpenAI API and may incur charges. Your question and recent chat are sent to OpenAI. Leave out personal and medical details.':'Guided demo · not a live AI coach'}</p></div></div><div class="line"></div><div class="chat" id="coachChat" data-coach="${who}" role="log" aria-live="polite"><div class="bubble">${coachOpeners[who]}</div></div><div class="chatinput"><input id="coachInput" maxlength="350" placeholder="Ask a question..."><button class="btn" data-action="coach" data-who="${who}">Send</button></div><div class="tabs" style="margin-top:15px">${prompts.map(t=>`<button class="btn-soft small" data-action="coach-quick" data-who="${who}" data-question="${esc(t)}">${t}</button>`).join('')}</div>`)}${card(`<h3>YOUR COACH'S FOCUS</h3>${isJ?`<p>Jill works through the five-step program to mentality with open questions, helping you understand the motivation behind your actions.</p>${pillars.map(p=>`<div class="list-row">${p[0]} <span class="muted"></span></div>`).join('')}`:`<p>Jack focuses on practical training choices and reinforcing safe, sustainable routines.</p>${programData.map(p=>`<div class="list-row">${p.title} <a href="#/training/${p.id}">View</a></div>`).join('')}`}<p class="mini">${premiumSandbox.enabled()?'AI can make mistakes. For general coaching only. This is not medical care or crisis support.':'This free demo uses scripted replies. No messages are sent to AI.'}</p>`)} </div>`)}
 async function sendCoachMessage(who,q){
  const box=$('#coachChat'),input=$('#coachInput');
  if(!box||box.dataset.busy==='yes')return;
- const ai=premiumSandbox.enabled();
+ const preview=premiumSandbox.enabled();
+ const ai=preview || (!!box.dataset.active && box.dataset.active===community.identity() && box.dataset.coach===who);
  const history=Array.from(box.querySelectorAll('[data-turn]')).slice(-4)
    .map(el=>(el.classList.contains('me')?'Member: ':'Coach: ')+el.textContent.slice(0,400));
  const bubble=(text,mine=false)=>{
@@ -178,14 +179,16 @@ async function sendCoachMessage(who,q){
    capacity:'OpenAI is busy or the project has reached its spending limit. Check API billing and try later.',
    plan:'Your active test subscription does not include this coach. Check your subscription plans.',
    day:'You’ve used today’s coaching allowance. Try again after midnight UK time.',
-   month:'The monthly preview allowance has been used.',
+   month:'This month’s coaching allowance has been used.',
+   denied:'Check your coaching subscription before continuing.',
+   disabled:'Live coaching is currently off.',
    slow:'Please wait a few seconds before sending another message.',
    invalid:'Please send a short question of up to 350 characters.',
    unavailable:'AI coaching is unavailable. Please try again later.'
  };
  try{
-   const {data,error}=await community.client.functions.invoke('premium-sandbox',{body:{action:'coach',coach:who,message:q,history}});
-   if(error||!premiumSandbox.enabled())throw Error();
+   const {data,error}=await community.client.functions.invoke(preview?'premium-sandbox':'coach-access',{body:{action:preview?'coach':'ask',coach:who,message:q,history}});
+   if(error||(preview?!premiumSandbox.enabled():box.dataset.active!==community.identity()))throw Error();
    if(typeof data?.answer==='string'&&data.answer){
      reply.textContent=data.answer;
      reply.style.whiteSpace='pre-wrap';
@@ -315,3 +318,27 @@ document.addEventListener('change',e=>{
 document.addEventListener('change',e=>{if(e.target.matches('.mealcheck')){let k=today()+'-'+e.target.dataset.meal;s.nutrition=e.target.checked?[...new Set([...s.nutrition,k])]:s.nutrition.filter(v=>v!==k);save();toast('Meal planner updated')}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='coachInput'){e.preventDefault();$('[data-action="coach"]')?.click()}if(e.key==='Enter'&&e.target.id==='messageText'){e.preventDefault();$('[data-action="message"]')?.click()}});
 render();
+
+// Check the signed-in account before offering live AI. Demo text stays local.
+async function checkPaidCoach(){
+ const box=document.querySelector('#coachChat[data-coach]');
+ if(!box||box.dataset.checked||premiumSandbox.enabled())return;
+ const id=community.identity();
+ if(!id)return;
+ box.dataset.checked='yes';
+ try{
+  const {data,error}=await community.client.functions.invoke('coach-access',{body:{action:'status',coach:box.dataset.coach}});
+  if(error||!data?.active||!box.isConnected||id!==community.identity())return;
+  const label=box.parentElement.querySelector('.coach-head .mini');
+  if(!label)return;
+  const enable=document.createElement('button');
+  enable.type='button';enable.className='btn-outline';enable.textContent='Use AI coaching';
+  label.textContent='Guided demo. With AI on, your next questions and recent AI replies go to OpenAI. Leave out private and medical details. ';
+  label.append(enable);
+  enable.onclick=()=>{
+   if(id!==community.identity())return;
+   box.dataset.active=id;
+   label.textContent='AI coaching on. Questions and recent AI chat go to OpenAI. Keep private and medical details out. Reload to return to the demo.';
+  };
+ }catch{/* Remain in guided demo. */}
+}
