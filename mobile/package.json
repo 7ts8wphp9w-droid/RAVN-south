@@ -1,0 +1,17 @@
+{
+  "name": "ravnsouth-mobile",
+  "version": "0.2.2",
+  "private": true,
+  "description": "Ravnsouth native app preparation",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/cli": "8.7.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1"
+  }
+}

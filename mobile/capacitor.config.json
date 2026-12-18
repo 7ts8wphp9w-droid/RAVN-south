@@ -1,0 +1,8 @@
+{
+  "appId": "com.ravnsouth.repbook",
+  "appName": "Ravnsouth",
+  "webDir": "www",
+  "ios": {"backgroundColor": "#0D0A10", "scheme": "App", "preferredContentMode": "mobile"},
+  "android": {"backgroundColor": "#0D0A10", "allowMixedContent": false},
+  "plugins": {"SystemBars": {"style": "DARK"}}
+}

@@ -1,0 +1,10 @@
+node_modules/
+www/
+android/
+ios/
+.venv/
+__pycache__/
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
