@@ -1134,7 +1134,7 @@ function reelCharts(host,rows){
    <path d="M16 27H284M16 65H284M16 104H284" stroke="#514359"/>
    <polyline points="${points}" stroke="#d6a5fa" stroke-width="2.5" fill="none"/>
    ${values.map((v,i)=>`<g data-point="${recent.length-1-i}" tabindex="0" role="button" aria-label="${label(recent[i])}, ${fmt(v)} ${k}">
-    <circle cx="${x(i)}" cy="${y(v)}" r="${recent[i]===row?6:4}" fill="${recent[i]===row?'#7ef2bd':'#edd5ff'}"/>
+    <circle cx="${x(i)}" cy="${y(v)}" r="${recent[i]===row?6:4}" fill="${recent[i]===row?'#b49ad9':'#edd5ff'}"/>
     <rect x="${x(i)-14}" y="0" width="28" height="123" fill="transparent"/></g>`).join('')}
    <text x="${x(peak)}" y="16" text-anchor="${peak===0?'start':peak===values.length-1?'end':'middle'}" fill="#fff" font-size="12" pointer-events="none">${fmt(values[peak])}</text></svg>
    <div class="rc-head mini"><span>${stamp(recent[0])}</span><span>${recent.length>1?stamp(recent.at(-1)):''}</span></div>`;
@@ -1148,7 +1148,7 @@ function reelCharts(host,rows){
   host.querySelector('[data-detail]').innerHTML=`<p>${label(row)}</p>
    <div class="rc-head"><strong>${views?fmt(100*reps/views):'—'} Reps per 100 views</strong><span>${Date.parse(row.expires_at)>Date.now()?'Live':'Ended'}</span></div>
    ${bars('views','Views')}${bars('reps','Reps')}
-   <p class="mini">Lilac shows this reel. Mint shows the average across ${items.length} ${items.length===1?'reel':'reels'} in this report. Each pair has its own scale.</p>`;
+   <p class="mini">Lilac shows this reel. Muted lavender shows the average across ${items.length} ${items.length===1?'reel':'reels'} in this report. Each pair has its own scale.</p>`;
  }
  metric.onchange=picker.onchange=draw;
  function choose(e){
