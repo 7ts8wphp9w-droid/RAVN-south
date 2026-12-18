@@ -1249,7 +1249,7 @@ function profileView(id='me'){
     <p>${esc(p.bio||'A little about your journey belongs here.')}</p>
     <div class="vs-counts"><span><strong>${posts.length}</strong> posts</span><span><strong>${followers}</strong> followers</span><span><strong>${following}</strong> following</span></div>
    </div>
-   ${own?'':memberSafety.report(id)}${own?'':`<a class="rep-glass dm-navlink" href="#/repbook/messenger/${esc(id)}" aria-label="Message member"><img class="dm-wing" src="./assets/messenger-wing.png" alt=""></a>`}
+   ${own?'':memberSafety.report(id)}${own?'':`<a class="rep-glass dm-navlink" href="#/repbook/messenger/${esc(id)}" aria-label="Message member"><img class="dm-wing" src="./assets/messenger-wing.png?v=wingedbubble5" alt=""></a>`}
    ${own?'':`<button class="btn" data-vs="follow" data-id="${id}" aria-pressed="${data.following.includes(id)}">${data.following.includes(id)?'Following':'Follow'}</button>`}
   </div>
   ${own?profileProgress()+ownerPanel()+'<button class="btn-outline" type="button" data-logout>Log out</button>':''}

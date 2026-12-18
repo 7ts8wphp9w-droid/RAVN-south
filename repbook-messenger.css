@@ -41,7 +41,7 @@ body.dm-active main.page{padding:0!important;min-height:100dvh}
 .dm-chat-text small,.dm-chat-meta small,.dm-chat-title small{color:#d4c2db;font-size:12px;display:block}
 .dm-chat-meta{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .dm-thread{position:relative}
-.dm-thread::before{content:"";position:absolute;inset:18% 0 17%;background:url('./assets/messenger-wing.png') center right 14%/min(70%,420px) auto no-repeat;opacity:.065;pointer-events:none;mix-blend-mode:screen}
+.dm-thread::before{content:"";position:absolute;inset:18% 0 17%;background:url('./assets/messenger-wing.png?v=wingedbubble5') center right 14%/min(70%,420px) auto no-repeat;opacity:.065;pointer-events:none;mix-blend-mode:screen}
 .dm-thread>*{position:relative}
 .dm-chat-head{display:flex;gap:12px;align-items:center;padding:13px 15px;background:linear-gradient(145deg,#3e2454aa,#1c1425c9);border-bottom:1px solid #745184}
 .dm-chat-title{flex:1;min-width:0}

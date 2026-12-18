@@ -6,7 +6,7 @@ const uid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const H=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const glyph={newmessage:'M20 12a8 8 0 0 1-8 8H4l2-4a8 8 0 0 1 6-12h2m5-2v8m-4-4h8m-11 5v6m-3-3h6',plus:'M12 4v16M4 12h16',search:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',bell:'M18 8a6 6 0 0 0-12 0c0 8-3 8-3 10h18c0-2-3-2-3-10M10 21h4',people:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a5 5 0 0 0-4-5M16 3a4 4 0 0 1 0 8',send:'M22 2 9 15M22 2l-7 20-6-7-7-6z',back:'M15 4 7 12l8 8',more:'M4 12h1m6 0h1m6 0h1',check:'m3 12 5 5L17 7m-5 10 9-10',flag:'M5 21V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0',smile:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M8 9h.01M16 9h.01M8 15q4 4 8 0',close:'M5 5l14 14M19 5 5 19'};
 const icon=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+glyph[n]+'"/></svg>';
-const wing='<img class="dm-wing" src="./assets/messenger-wing.png" alt="">';
+const wing='<img class="dm-wing" src="./assets/messenger-wing.png?v=wingedbubble5" alt="">';
 const btn=(action,text,g,extra='')=>'<button type="button" class="dm-glass '+extra+'" data-dm="'+action+'" aria-label="'+H(text)+'" title="'+H(text)+'">'+icon(g)+'</button>';
 let refreshWait=null;
 let me=null, epoch=0, channel=null, inbox={chats:[],invites:[]}, selected=null, messages=[], filter='all', mobileThread=false, loading=false, queued=false, initialized=false, activeLoad=0, more=true, busy=false, searchText='', openedMember=null, pendingNonce=null, alertsReady=false, readInFlight=false;

@@ -104,3 +104,21 @@ assert(large(rep.renderCommentText('🤤'))); // legacy Repbook feeling
 assert(!large(rep.renderCommentText('🤤',true)));
 assert(emojiCSS.includes('.ravn-single-emoji>'));
 console.log('PASS: enlarged standalone emoji (65 custom designs, legacy and native emoji); normal inline, multiple, preview and draft rendering.');
+
+// The approved Wings logo is shared by messenger navigation, chat header,
+// empty conversation state, profile messaging button and the thread watermark.
+const iconURL='./assets/messenger-wing.png?v=wingedbubble5';
+assert.equal((layout.match(/src="\.\/assets\/messenger-wing\.png\?v=wingedbubble5"/g)||[]).length,1);
+assert(ctx.window.repbookMessenger.navLink().includes('src="'+iconURL+'"'));
+assert(wings.includes('src="'+iconURL+'"'));
+assert(social.includes('src="'+iconURL+'"'));
+assert(read('repbook-messenger.css').includes("background:url('"+iconURL+"')"));
+for(const name of ['repbook-messenger.js','repbook-messenger.css','vault-social.3ef5f6b6.js']){
+ assert(read('index.html').includes(name+'?v=wingedbubble5'));
+}
+const wingAsset=readFileSync(new URL('../assets/messenger-wing.png',import.meta.url));
+assert.equal(wingAsset.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+assert.equal(wingAsset[25],6,'Wings emblem must have true RGBA transparency');
+assert.equal(wingAsset.readUInt32BE(16),317);
+assert.equal(wingAsset.readUInt32BE(20),306);
+console.log('PASS: approved transparent Wings emblem and cache-busted navigation, profile, chat header/placeholder and watermark references.');
