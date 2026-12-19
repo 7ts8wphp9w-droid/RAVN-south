@@ -7,3 +7,17 @@
 .gym-choice .gym-buttons a{flex:1;display:flex;align-items:center;justify-content:center;background:#392744c9;color:white;border:1px solid #d1acdf;border-radius:12px;min-height:46px;padding:6px 3px;font:600 14px/1.35 sans-serif;text-decoration:none}
 .gym-choice .gym-buttons a:is(:hover,:focus-visible){background:#e4c8f2;color:#21122c}
 .gym-face{width:100px;max-width:34%;aspect-ratio:1;object-fit:cover;border-radius:50%;flex-shrink:0}
+
+.gym-hub{max-width:480px;width:92%;margin:32px auto 110px}
+.gym-hub .gym-choice{margin:20px 0}
+.rep-header .rep-header-actions a.rep-glass.rep-ai-link{border:0;padding:0;background:transparent;box-shadow:none;border-radius:50%;aspect-ratio:1}
+.rep-header .rep-header-actions .rep-ai-link img{display:block;width:100%;height:100%}
+@media(max-width:540px){
+.vs-heading.rep-header:has(.rep-ai-link){display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.rep-header:has(.rep-ai-link) .rep-brand,.rep-header:has(.rep-ai-link) .rep-brand img{width:clamp(46px,14vw,68px);min-width:0}
+.rep-header:has(.rep-ai-link) h1{font-size:clamp(14px,4vw,20px);letter-spacing:0;margin:0}
+.rep-header .rep-header-actions:has(.rep-ai-link){display:flex;gap:3px;margin-left:auto}
+.rep-header .rep-header-actions:has(.rep-ai-link) .rep-glass{box-sizing:border-box;width:clamp(32px,9vw,42px);height:clamp(32px,9vw,42px);min-height:0;min-width:0;padding:5px}
+.rep-header .rep-header-actions:has(.rep-ai-link) a.rep-glass.rep-ai-link{padding:0}
+}
+@media(max-width:365px){.rep-header:has(.rep-ai-link) .rep-brand{display:none}}
