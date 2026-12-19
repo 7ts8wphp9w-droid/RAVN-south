@@ -21,3 +21,19 @@
 .rep-header .rep-header-actions:has(.rep-ai-link) a.rep-glass.rep-ai-link{padding:0}
 }
 @media(max-width:365px){.rep-header:has(.rep-ai-link) .rep-brand{display:none}}
+ 
+/* Wings-style coach portraits */
+.gym-buttons a[href$="/jack"],.coach-head:has(.gym-face)+.line+#coachChat,.coach-head:has(.gym-face){--portrait-x:34%}
+.gym-buttons a[href$="/jill"],.coach-head:has(.gym-face[style*="78%"]),.coach-head:has(.gym-face[style*="78%"])+.line+#coachChat{--portrait-x:68%}
+.coach-head img.gym-face{display:none}
+.coach-head:has(.gym-face){gap:14px;--diameter:clamp(64px,18vw,82px)}
+.gym-choice .gym-buttons a{flex-direction:column;gap:7px;padding:10px 2px;--diameter:52px}
+.coach-head:has(.gym-face)::before,.gym-choice .gym-buttons a::before,#coachChat>.bubble:not(.me)::before{
+ content:"";display:block;box-sizing:border-box;flex:none;width:var(--diameter);height:var(--diameter);
+ background:#201727 url("./assets/jack-jill-gym.webp") var(--portrait-x) 6% / 400% auto no-repeat;
+ border-radius:50%;border:1px solid #e5c8fa;box-shadow:0 0 0 2px #8d68a355,0 3px 10px #09041188,inset 0 0 5px #faf0ff55
+}
+#coachChat{padding:14px 10px;--diameter:32px}
+#coachChat>.bubble{overflow-wrap:anywhere;border-radius:16px}
+#coachChat>.bubble:not(.me){position:relative;margin-left:42px;max-width:calc(100% - 42px);border-top-left-radius:5px}
+#coachChat>.bubble:not(.me)::before{position:absolute;left:-42px;top:2px}
