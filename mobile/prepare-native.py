@@ -1,4 +1,4 @@
-"""Apply mobile-only compatibility changes after copying the 0.2.2 Beta web snapshot."""
+"""Apply mobile-only compatibility changes after copying the 0.2.3 Beta web snapshot."""
 from pathlib import Path
 import plistlib
 from PIL import Image, ImageDraw
@@ -19,12 +19,12 @@ replace('www/member-safety.js',"location.origin+'/'+route","'https://ravnsouth.c
 replace('www/premium-sandbox.js',"const requested=new URLSearchParams(location.search).get('billing')==='sandbox';","const requested=false; // Native test/review distribution: no external checkout.")
 # Fix the outdated disclaimer about the newly launched Wings Messenger.
 replace('www/disclaimer.js',"The site currently does not provide live member messaging, verified identities, background checks or a staffed moderation service. A matching suggestion is not a safety assurance. Do not use demo messaging or contact forms to seek urgent help, and do not assume that anyone has received a message.","Wings Messenger provides private member messaging and group conversations. You can report a message or member and block members in Wings. Accounts are not verified identities and we do not perform background checks. Do not use messaging or contact forms to seek urgent help; they are not monitored for emergencies.")
-replace('android/app/build.gradle','versionCode 1','versionCode 3')
-replace('android/app/build.gradle','versionName "1.0"','versionName "0.2.2"')
+replace('android/app/build.gradle','versionCode 1','versionCode 6')
+replace('android/app/build.gradle','versionName "1.0"','versionName "0.2.3"')
 replace('android/app/build.gradle','compileSdk = rootProject.ext.compileSdkVersion','compileSdk = rootProject.ext.compileSdkVersion\n    buildToolsVersion "36.0.0"')
 replace('android/app/src/main/AndroidManifest.xml','android:allowBackup="true"','android:allowBackup="false"')
-replace('ios/App/App.xcodeproj/project.pbxproj','MARKETING_VERSION = 1.0;','MARKETING_VERSION = 0.2.2;',2)
-replace('ios/App/App.xcodeproj/project.pbxproj','CURRENT_PROJECT_VERSION = 1;','CURRENT_PROJECT_VERSION = 3;',2)
+replace('ios/App/App.xcodeproj/project.pbxproj','MARKETING_VERSION = 1.0;','MARKETING_VERSION = 0.2.3;',2)
+replace('ios/App/App.xcodeproj/project.pbxproj','CURRENT_PROJECT_VERSION = 1;','CURRENT_PROJECT_VERSION = 6;',2)
 p=base/'ios/App/App/Info.plist'
 data=plistlib.loads(p.read_bytes())
 data.update(NSCameraUsageDescription="Take photos or record videos to share in Repbook when you choose to use the camera.",NSMicrophoneUsageDescription="Record sound with videos you choose to share in Repbook.",NSPhotoLibraryUsageDescription="Choose your profile photo and the photos or videos you want to share in Repbook.")
@@ -59,3 +59,5 @@ for p in list(res.glob('drawable*/splash.png'))+list((ios/'Splash.imageset').glo
     max_width=int(min(w,h)*.45); height=round(max_width*logo.height/logo.width)
     mark=logo.resize((max_width,height),Image.Resampling.LANCZOS)
     canvas.paste(mark,((w-mark.width)//2,(h-mark.height)//2)); canvas.save(p,optimize=True)
+
+replace('www/member-billing.js',"const web=['https://ravnsouth.com','https://www.ravnsouth.com'].includes(location.origin);","const web=false;")

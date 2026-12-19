@@ -2,7 +2,7 @@
 import subprocess, pathlib, re, shutil
 base=pathlib.Path(__file__).resolve().parent
 repo=base.parent
-release="8edeb4621b0202a2fce6852007954e8d9d237bb9"
+release="3f4dca10073172b969c93d1b9d18da8be58fdb55"
 web=base/'www'
 if web.exists(): shutil.rmtree(web)
 web.mkdir()
@@ -14,6 +14,8 @@ for name in paths:
     dst.parent.mkdir(parents=True,exist_ok=True)
     dst.write_bytes(subprocess.check_output(['git','-C',str(repo),'show',f'{release}:{name}']))
     count+=1
-assert count==144, count
-assert '0.2.2 Beta' in (web/'release.js').read_text()
+assert count>=144, count
+for name in ['member-billing.js','coach-gym.css','assets/ai-choose.webp','assets/ai-jack.webp','assets/ai-jill.webp','assets/jack-jill-gym.webp']:
+    assert (web/name).is_file(),name
+assert '0.2.3 Beta' in (web/'release.js').read_text()
 print(f'Staged {count} web assets from {release}')
