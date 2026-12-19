@@ -57,12 +57,14 @@ for(const change of [{status:'canceled'},{status:'past_due'},{latest_invoice:{pa
 }
 subscriptions=[];
 assert.equal((await call('checkout','forged')).status,400);
-const catalogue={"jack":["price_1UmRr9HzXMPHpkxjZ4b9uNUk",499],"jill":["price_1UmRrJHzXMPHpkxjrNtp0MpR",499],"both":["price_1UmRrPHzXMPHpkxjQUWlhkhV",799],"programmes":["price_1UmRrUHzXMPHpkxjwd72Ot3Q",999],"premium":["price_1UmRrFHzXMPHpkxj0pLi7ViF",1499]};
+const catalogue={"jack":["price_1UmRr9HzXMPHpkxjZ4b9uNUk",499],"jill":["price_1UmRrJHzXMPHpkxjrNtp0MpR",499],"both":["price_1UmRrPHzXMPHpkxjQUWlhkhV",799],"programmes":["price_1UmRrUHzXMPHpkxjwd72Ot3Q",999],"premium":["price_1UoGdjHzXMPHpkxjmh5c97Ko",1999]};
 const app=read('app.js');
 const preview={premiumSandbox:{enabled:()=>false}};
 vm.runInNewContext(app.slice(app.indexOf('const monthlyPlans'),app.indexOf('function login()'))+';this.html=membership();this.plans=monthlyPlans',preview);
 assert.ok(!preview.html.includes('data-billing'));
 assert.equal(preview.plans.length,5);
+assert.ok(preview.html.includes('£19.99'));
+assert.ok(!preview.html.includes('£14.99')&&!preview.html.includes('Save £2.99'));
 for(const [plan,,pence] of preview.plans){
  [price,amount]=catalogue[plan];
  assert.equal(pence,amount);

@@ -119,7 +119,7 @@ const monthlyPlans = [
  ['jill','Coach Jill',499,30,'Mentality','Use the Five Steps to understand what gets in the way, recover from setbacks and build habits that last.'],
  ['both','Both coaches',799,50,'Training + mentality','Switch between Jack and Jill as you need them. Save £1.99 a month compared with two individual plans.'],
  ['programmes','Training &amp; Nutrition',999,0,'Self-guided','Follow structured workouts and nutrition plans at your own pace. Tick off exercises and track each session.'],
- ['premium','Premium',1499,100,'All included','Get both coaches, every nutrition plan and all training programmes as you progress. Save £2.99 a month compared with buying both plans separately.']
+ ['premium','Premium',1999,100,'All included','Get the highest AI allowance for Jack and Jill, plus all nutrition plans and training programmes as you progress.']
 ];
 const monthlyPrice = pence => '£'+(pence/100).toFixed(2);
 function membership(){
