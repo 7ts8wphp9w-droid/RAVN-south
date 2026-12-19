@@ -1,3 +1,4 @@
+const previousPremium='price_1UmRrFHzXMPHpkxj0pLi7ViF';
 // Owner-only test environment. Stripe remains the source of truth.
 const legacy='price_1UlRUQHzXMPHpkxjWuI35WL2';
 const prices:Record<string,[string,number]>={
@@ -18,8 +19,8 @@ const prices:Record<string,[string,number]>={
     999
   ],
   "premium": [
-    "price_1UmRrFHzXMPHpkxj0pLi7ViF",
-    1499
+    "price_1UoGdjHzXMPHpkxjmh5c97Ko",
+    1999
   ]
 };
 const origin='https://ravnsouth.com';
@@ -73,7 +74,7 @@ async function coachPreview(body:any,member:string,subs:any[],more:boolean){
   if((coach!=='jack' && coach!=='jill') || typeof message!=='string' ||
      !message.trim() || message.length>350 || !Array.isArray(history) || history.length>4 ||
      history.some((t:any)=>typeof t!=='string'||t.length>420))return {issue:'invalid'};
-  const entitled=(id:string)=>subs.some(s=>paid(s)&&s.items.data.some((i:any)=>i.price.id===prices[id][0]));
+  const entitled=(id:string)=>subs.some(s=>paid(s)&&s.items.data.some((i:any)=>i.price.id===prices[id][0]||(id==='premium'&&i.price.id===previousPremium)));
   const allowance=entitled('premium')?100:entitled('both')?50:entitled(coach)?30:
     (!subs.length&&!more?5:0);
   if(!allowance)return {issue:'plan'};
@@ -150,10 +151,10 @@ Deno.serve(async (req:Request)=>{
     const subs=list.data.filter((s:any)=>s.customer===customer && s.livemode===false &&
       !['canceled','incomplete_expired'].includes(s.status));
     if(action==='coach')return reply(await coachPreview(body,user.id,subs,!!list.has_more));
-    const programmes=[legacy,prices.programmes[0],prices.premium[0]];
+    const programmes=[legacy,previousPremium,prices.programmes[0],prices.premium[0]];
     const active=subs.some((s:any)=>paid(s)&&s.items.data.some((i:any)=>programmes.includes(i.price.id)));
     const state={active,paid:subs.some((s:any)=>paid(s)&&s.items.data.some((i:any)=>
-      i.price.id===legacy||Object.values(prices).some(([price])=>price===i.price.id))),managed:subs.length>0};
+      i.price.id===legacy||i.price.id===previousPremium||Object.values(prices).some(([price])=>price===i.price.id))),managed:subs.length>0};
     if(action==='status')return reply(state);
     if(action==='portal' && state.managed){
       const portal=await stripe('billing_portal/sessions',{customer,return_url:back});

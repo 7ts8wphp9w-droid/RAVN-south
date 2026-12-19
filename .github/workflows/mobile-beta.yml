@@ -1,7 +1,7 @@
 name: Ravnsouth 0.2.2 beta mobile build
 on:
   push:
-    branches: [mobile/0.2.2-sponsors]
+    branches: [mobile/0.2.2-premium5]
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,7 +54,7 @@ jobs:
       - name: Save test APK and unsigned release bundle
         uses: actions/upload-artifact@v4
         with:
-          name: ravnsouth-0.2.2-b4-android
+          name: ravnsouth-0.2.2-b5-android
           path: |
             mobile/android/app/build/outputs/apk/debug/app-debug.apk
             mobile/android/app/build/outputs/bundle/release/app-release.aab
@@ -96,6 +96,6 @@ jobs:
       - name: Save unsigned archive (not an installable IPA)
         uses: actions/upload-artifact@v4
         with:
-          name: ravnsouth-0.2.2-b4-ios-unsigned
+          name: ravnsouth-0.2.2-b5-ios-unsigned
           path: mobile/build/Ravnsouth-0.2.2-unsigned-xcarchive.zip
           if-no-files-found: error
