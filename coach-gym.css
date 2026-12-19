@@ -1,0 +1,9 @@
+.gym-choice{align-self:stretch;display:flex;flex-direction:column;justify-content:center;color:white;background:#100c16;border:1px solid #634e70;text-align:center;min-width:0;overflow:hidden}
+.gym-duo{position:relative;aspect-ratio:360/214;background:linear-gradient(transparent 27%,#100c16dd 84%,#100c16),url('./assets/jack-jill-gym.webp') center/cover}
+.gym-choice .gym-title{position:absolute;bottom:15%;width:100%;color:white;font:700 clamp(23px,6vw,32px)/1.2 Georgia,serif;letter-spacing:.04em;margin:0}
+.gym-title small{display:block;color:#dfbbee;font:700 11px/1.7 sans-serif;letter-spacing:.3em}
+.gym-choice .gym-question{z-index:1;margin:-6% 4.4% 0;background:#271c30;color:#f4e8fa;border:1px solid #574363;border-radius:16px;padding:14px 4px;font:500 14px/1.5 sans-serif}
+.gym-buttons{display:flex;gap:10px;margin:13px 4.4% 20px}
+.gym-choice .gym-buttons a{flex:1;display:flex;align-items:center;justify-content:center;background:#392744c9;color:white;border:1px solid #d1acdf;border-radius:12px;min-height:46px;padding:6px 3px;font:600 14px/1.35 sans-serif;text-decoration:none}
+.gym-choice .gym-buttons a:is(:hover,:focus-visible){background:#e4c8f2;color:#21122c}
+.gym-face{width:100px;max-width:34%;aspect-ratio:1;object-fit:cover;border-radius:50%;flex-shrink:0}
