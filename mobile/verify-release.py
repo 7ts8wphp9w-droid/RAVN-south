@@ -14,3 +14,5 @@ for target in ['ios/App/App/public','android/app/src/main/assets/public']:
         assert (folder/asset).is_file(), asset
     print(target, 'matches 0.2.3 Beta')
     assert 'const web=false;' in (folder/'member-billing.js').read_text()
+    for name in ('ai-choose','ai-jack','ai-jill'):
+        assert (folder/'assets'/(name+'.webp')).stat().st_size>1000

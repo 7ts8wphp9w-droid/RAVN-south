@@ -1,6 +1,6 @@
 # Ravnsouth mobile — 0.2.3 Beta (build 6)
 
-This dedicated mobile preparation branch is based on the exact website release commit `3f4dca10073172b969c93d1b9d18da8be58fdb55`. It does not change the production Render website. Android and iOS share the app identifier `com.ravnsouth.repbook`; keep it unless an existing Apple App Store Connect record has a different confirmed identifier. Build 6 advances the earlier Android versionCode 2; verify the latest uploaded build before signing.
+This dedicated mobile preparation branch is based on the exact website release commit `3f4dca10073172b969c93d1b9d18da8be58fdb55`. It does not change the production Render website. Android and iOS share the app identifier `com.ravnsouth.repbook`; keep it unless an existing Apple App Store Connect record has a different confirmed identifier. Build 6 advances the earlier Android versionCode 5; verify the latest uploaded build before signing.
 
 ## Reproducible builds
 Use Node 24, JDK 21, Android Studio with SDK 36/build-tools 36.0.0, and Xcode 26+ on macOS. From this branch:
@@ -44,3 +44,5 @@ Description: Connect with a supportive fitness community through Repbook. Share 
 Suggested public privacy URL: https://ravnsouth.com/#/privacy (verify/update before submission).
 Support URL: https://ravnsouth.com/#/contact.
 Review credentials: create dedicated non-owner test accounts separately; never put real credentials in source.
+
+This build uses member-billing for existing memberships. New purchases and Stripe redirects are disabled in the native package. Store billing and release signing are outstanding. The site snapshot is staged from the pinned commit, not the branch root.
