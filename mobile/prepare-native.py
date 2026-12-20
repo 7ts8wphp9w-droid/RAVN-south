@@ -19,12 +19,12 @@ replace('www/member-safety.js',"location.origin+'/'+route","'https://ravnsouth.c
 replace('www/premium-sandbox.js',"const requested=new URLSearchParams(location.search).get('billing')==='sandbox';","const requested=false; // Native test/review distribution: no external checkout.")
 # Fix the outdated disclaimer about the newly launched Wings Messenger.
 replace('www/disclaimer.js',"The site currently does not provide live member messaging, verified identities, background checks or a staffed moderation service. A matching suggestion is not a safety assurance. Do not use demo messaging or contact forms to seek urgent help, and do not assume that anyone has received a message.","Wings Messenger provides private member messaging and group conversations. You can report a message or member and block members in Wings. Accounts are not verified identities and we do not perform background checks. Do not use messaging or contact forms to seek urgent help; they are not monitored for emergencies.")
-replace('android/app/build.gradle','versionCode 1','versionCode 7')
+replace('android/app/build.gradle','versionCode 1','versionCode 8')
 replace('android/app/build.gradle','versionName "1.0"','versionName "0.2.4"')
 replace('android/app/build.gradle','compileSdk = rootProject.ext.compileSdkVersion','compileSdk = rootProject.ext.compileSdkVersion\n    buildToolsVersion "36.0.0"')
 replace('android/app/src/main/AndroidManifest.xml','android:allowBackup="true"','android:allowBackup="false"')
 replace('ios/App/App.xcodeproj/project.pbxproj','MARKETING_VERSION = 1.0;','MARKETING_VERSION = 0.2.4;',2)
-replace('ios/App/App.xcodeproj/project.pbxproj','CURRENT_PROJECT_VERSION = 1;','CURRENT_PROJECT_VERSION = 7;',2)
+replace('ios/App/App.xcodeproj/project.pbxproj','CURRENT_PROJECT_VERSION = 1;','CURRENT_PROJECT_VERSION = 8;',2)
 p=base/'ios/App/App/Info.plist'
 data=plistlib.loads(p.read_bytes())
 data.update(NSCameraUsageDescription="Take photos or record videos to share in Repbook when you choose to use the camera.",NSMicrophoneUsageDescription="Record sound with videos you choose to share in Repbook.",NSPhotoLibraryUsageDescription="Choose your profile photo and the photos or videos you want to share in Repbook.")
@@ -37,13 +37,8 @@ for p in sorted(res.glob('mipmap-*/ic_launcher*.png')):
     original=Image.open(p); w,h=original.size
     if 'foreground' in p.name:
         foreground=Image.new('RGBA',(w,h),(*bg,0)); small=icon.resize((int(w*.68),int(h*.68)),Image.Resampling.LANCZOS)
-        # Convert only the dark flat background to actual transparency in the adaptive icon.
-        rgb=small.convert('RGBA')
-        for y in range(rgb.height):
-            for x in range(rgb.width):
-                r,g,b,a=rgb.getpixel((x,y)); opacity=round(max(0,min(1,(max(r,g,b)-max(bg))/(255-max(bg))))*255)
-                rgb.putpixel((x,y),(255,255,255,opacity))
-        foreground.alpha_composite(rgb,((w-rgb.width)//2,(h-rgb.height)//2)); foreground.save(p)
+        foreground.paste(small,((w-small.width)//2,(h-small.height)//2))
+        foreground.save(p)
     else: icon.resize((w,h),Image.Resampling.LANCZOS).save(p)
 color='#%02X%02X%02X'%bg
 p=res/'values/ic_launcher_background.xml'
