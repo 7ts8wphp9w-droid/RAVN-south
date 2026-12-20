@@ -202,7 +202,7 @@ function showCoachWords(box,reply,answer,who){
      text.appendData(phrase);
      box.scrollTop=box.scrollHeight;
      if(index===words.length)return finish();
-     const delay=32+Math.min(phrase.trim().length,32)*5+pause;
+     const delay=38+Math.min(phrase.trim().length,32)*6+pause;
      timer=setTimeout(tick,delay);
    }
    skip.onclick=finish;
