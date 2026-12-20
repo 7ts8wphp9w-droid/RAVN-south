@@ -189,15 +189,20 @@ function showCoachWords(box,reply,answer,who){
    function tick(){
      if(!box.isConnected||document.hidden||index>=words.length)return finish();
      if(!index)reply.replaceChildren(text,cursor);
-     const word=words[index++];
-     text.appendData(word);
+     let phrase='';
+     let pause=0;
+     do{
+       const word=words[index++];
+       phrase+=word;
+       const ending=word.trimEnd();
+       if(/\n/.test(word))pause=760;
+       else if(/[.!?…]["'’”)]*$/.test(ending))pause=520;
+       else if(/[,;:—–]["'’”)]*$/.test(ending))pause=230;
+     }while(index<words.length && !pause && phrase.length<13);
+     text.appendData(phrase);
      box.scrollTop=box.scrollHeight;
      if(index===words.length)return finish();
-     const typed=word.trimEnd();
-     let delay=Math.min(330,105+typed.length*20);
-     if(/\n/.test(word))delay+=650;
-     else if(/[.!?…]["'’”)]*$/.test(typed))delay+=410;
-     else if(/[,;:]["'’”)]*$/.test(typed))delay+=170;
+     const delay=100+Math.min(phrase.trim().length,32)*13+pause;
      timer=setTimeout(tick,delay);
    }
    skip.onclick=finish;
