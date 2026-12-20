@@ -3,12 +3,17 @@
   let account=null, ready=false, issue='', destination='/repbook',generation=0;
   let awaitingConfirmation=null;
   const ageField='<label style="display:flex;align-items:center;gap:.65rem"><input style="width:1.2rem;height:1.2rem;flex:none" type="checkbox" name="ageConfirmation" required> I confirm that I am 16 or older.</label>';
+  const agreementVersion='2026-12-20';
+  const agreementLaunch=Date.parse('2026-12-20T03:44:18Z');
+  const needsAgreement=user=>Date.parse(user.created_at)>=agreementLaunch && user.user_metadata?.membership_agreement_version!==agreementVersion;
+  const agreementField=`<div><p>Read the <a href="#/terms" target="_blank" rel="noopener">Terms and Conditions</a> and <a href="#/disclaimer" target="_blank" rel="noopener">Disclaimer</a> before you join. Both open separately.</p><label style="display:flex;align-items:flex-start;gap:.65rem"><input style="width:1.2rem;height:1.2rem;flex:none" type="checkbox" name="membershipAgreement" required> I have read and agree to the Terms and Conditions and acknowledge the Disclaimer.</label></div>`;
+  const acceptance=()=>({membership_agreement_version:agreementVersion,membership_agreement_accepted_at:new Date().toISOString()});
   let recovering = recoveryRedirect;
   render=function(){
     const route=path();
     const forgot=route==='/forgot-password';
     const auth=recovering||forgot||route==='/signup'||route==='/login';
-    if(route==='/contact' || route==='/privacy' || route==='/terms' || (ready && account && !auth && route!=='/')){
+    if(route==='/contact' || route==='/privacy' || route==='/terms' || route==='/disclaimer' || (ready && account && !auth && route!=='/')){
       document.body.classList.remove('gateway-active');
       previousRender();
       return;
@@ -32,14 +37,14 @@
       <p class="mini"><a href="#/privacy">Privacy notice</a></p>
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
       <p role="status">${recovering?'Open a fresh recovery link to continue.':''}</p><button class="gate-primary">Send reset link</button></form>`;
-    else if(awaitingConfirmation)body=`<form class="gate-form" id="age-confirmation-form"><h1>Confirm your age</h1><p>You must be 16 or older to use ravnsouth, including Repbook and Arena.</p>${ageField}<p role="status"></p><button class="gate-primary">Continue</button><button type="button" class="gate-secondary" data-logout>Log out</button></form>`;
+    else if(awaitingConfirmation)body=`<form class="gate-form" id="age-confirmation-form"><h1>Before you enter</h1>${awaitingConfirmation.user_metadata?.age_16_plus_declared===true?'':ageField}${needsAgreement(awaitingConfirmation)?agreementField:''}<p role="status"></p><button class="gate-primary">Continue</button><button type="button" class="gate-secondary" data-logout>Log out</button></form>`;
     else if(account)body='<nav><a class="gate-primary" style="width:min(100%, 15rem)" href="#/home">Enter site</a></nav>';
     else if(auth)body=`<form class="gate-form" id="gateway-form"><h1>${signup?'Join ravnsouth':'Log in'}</h1>
       <p class="mini"><a href="#/privacy">Privacy notice</a></p>
       ${signup?'<label>Display name<input name="displayName" required minlength="2" maxlength="45" autocomplete="nickname"></label>':''}
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
       <label>Password<input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" ${signup?'minlength="8"':''} required></label>
-      ${signup?ageField:''}
+      ${signup?ageField+agreementField:''}
       <p role="status" id="gate-status"></p><button class="gate-primary">${signup?'Create free account':'Log in'}</button>
       ${signup?'':'<a href="#/forgot-password">Forgot password?</a>'}
       <a href="#/${signup?'login':'signup'}">${signup?'Already a member? Log in':'Create a free account'}</a></form>`;
@@ -55,7 +60,7 @@
     account=null;awaitingConfirmation=null;ready=false;issue='';community.clear();premiumSandbox.reset();memberBilling.reset();
     s=structuredClone(defaults);render();
     try{
-      if(user && user.user_metadata?.age_16_plus_declared!==true){
+      if(user && (user.user_metadata?.age_16_plus_declared!==true || needsAgreement(user))){
         awaitingConfirmation=user;
         ready=true;
         render();
@@ -90,12 +95,12 @@
     const form=event.target;
     if(form.id==='age-confirmation-form'){
       event.preventDefault();
-      if(!awaitingConfirmation || !form.elements.ageConfirmation.checked)return;
+      if(!awaitingConfirmation || !form.reportValidity())return;
       const button=form.querySelector('button');
       if(button.disabled)return;
       button.disabled=true;
       try{
-        const {data,error}=await community.client.auth.updateUser({data:{age_16_plus_declared:true}});
+        const {data,error}=await community.client.auth.updateUser({data:{age_16_plus_declared:true,...(form.elements.membershipAgreement?.checked?acceptance():{})}});
         if(error)throw error;
         await session(data.user);
       }catch(error){form.querySelector('[role=status]').textContent=error.message}
@@ -135,6 +140,8 @@
       const metadata={display_name:name};
       if(signup){
         if(!form.elements.ageConfirmation.checked)throw Error('Confirm that you are 16 or older to join.');
+        if(!form.elements.membershipAgreement.checked)throw Error('Read and accept the Terms and Conditions and acknowledge the Disclaimer to join.');
+        Object.assign(metadata,acceptance());
         metadata.age_16_plus_declared=true;
       }
       if(signup&&community.referral)metadata.arena_referral=community.referral.link;
