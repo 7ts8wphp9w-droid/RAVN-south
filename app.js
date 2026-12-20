@@ -183,10 +183,16 @@ function showCoachWords(box,reply,answer,who){
      const word=words[index++];
      text.appendData(word);
      box.scrollTop=box.scrollHeight;
-     timer=setTimeout(tick,/[.!?]\s*$/.test(word)?450:/[,;:]\s*$/.test(word)?240:Math.min(155,65+word.length*9));
+     if(index===words.length)return finish();
+     const typed=word.trimEnd();
+     let delay=Math.min(780,245+typed.length*47);
+     if(/\n/.test(word))delay+=1150;
+     else if(/[.!?…]["'’”)]*$/.test(typed))delay+=850;
+     else if(/[,;:]["'’”)]*$/.test(typed))delay+=360;
+     timer=setTimeout(tick,delay);
    }
    skip.onclick=finish;
-   timer=setTimeout(tick,360);
+   timer=setTimeout(tick,1100);
  });
 }
 
