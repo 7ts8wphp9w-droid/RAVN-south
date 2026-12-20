@@ -4,8 +4,8 @@
 .gym-title small{display:block;color:#dfbbee;font:700 11px/1.7 sans-serif;letter-spacing:.3em}
 .gym-choice .gym-question{z-index:1;margin:-6% 4.4% 0;background:#271c30;color:#f4e8fa;border:1px solid #574363;border-radius:16px;padding:14px 4px;font:500 14px/1.5 sans-serif}
 .gym-buttons{display:flex;gap:10px;margin:13px 4.4% 20px}
-.gym-choice .gym-buttons a{flex:1;display:flex;align-items:center;justify-content:center;background:#392744c9;color:white;border:1px solid #d1acdf;border-radius:12px;min-height:46px;padding:6px 3px;font:600 14px/1.35 sans-serif;text-decoration:none}
-.gym-choice .gym-buttons a:is(:hover,:focus-visible){background:#e4c8f2;color:#21122c}
+.gym-choice .gym-buttons a{flex:1;display:flex;align-items:center;justify-content:center;background:transparent;color:white;border:0;min-height:46px;padding:6px 3px;font:600 14px/1.35 sans-serif;text-decoration:none}
+.gym-choice .gym-buttons a:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:4px}
 .gym-face{width:100px;max-width:34%;aspect-ratio:1;object-fit:cover;border-radius:50%;flex-shrink:0}
 
 .gym-hub{max-width:480px;width:92%;margin:32px auto 110px}
