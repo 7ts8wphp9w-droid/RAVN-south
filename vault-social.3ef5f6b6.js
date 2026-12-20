@@ -490,7 +490,7 @@ function showAlerts(){
  try{localStorage.setItem('repbook-alerts/'+community.identity(),JSON.stringify(rows.map(row=>row.key)))}catch{}
  document.querySelector('[data-vs="alerts"]').outerHTML=alertsButton();
 }
-const intro=()=>`<header class="vs-heading rep-header"><a href="#/" class="rep-brand" aria-label="RAVN South home"><img src="./assets/ravn-angular-logo.png" alt="RAVN South"></a><h1>${path()==='/repbook/challenges'?'ARENA':'REPBOOK'}</h1><div class="rep-header-actions">${alertsButton()}<a class="rep-glass rep-ai-link" href="#/ai-coaching" aria-label="AI coaching with Jack and Jill"><img src="./assets/repbook-ai.svg" width="36" height="36" alt=""></a>${window.repbookMessenger.navLink()}</div></header>${navBar()}`;
+const intro=()=>`<header class="vs-heading rep-header rep-top"><a href="#/" class="rep-brand" aria-label="RAVN South home"><img src="./assets/ravn-angular-logo.png" alt="RAVN South"></a><h1>${path()==='/repbook/challenges'?'ARENA':'REPBOOK'}</h1><div class="rep-header-actions">${alertsButton()}<a class="rep-glass rep-ai-link" href="#/ai-coaching" aria-label="AI coaching with Jack and Jill"><img src="./assets/repbook-ai.svg" width="36" height="36" alt=""></a>${window.repbookMessenger.navLink()}</div></header>${navBar()}`;
 const wrap=body=>`<section class="section repbook-section"><div class="wrap vs-shell">${intro()}<input id="vs-photo" type="file" accept="image/*" hidden aria-label="Choose profile picture">${body}</div></section>`;
 window.ravnArenaProfile = () => ({name:s.name,bio:data.bio,picture:profilePhotoWithLevel(photoButton('vs-large'))});
 window.ravnArenaUpload = kind => composer('reel', null, kind);
@@ -1063,10 +1063,14 @@ function showParticipantList(id,button){
 function post(x){const p=member(x.author)||member('me');return `<article class="card vs-post"><div class="vs-post-head"><a href="#/repbook/member/${p.id}" class="vs-person">${portrait(p.id)}<span><strong>${esc(p.name)}</strong><small>${x.at?new Date(x.at).toLocaleDateString('en-GB'):'Sample member · example post'}</small></span></a>${p.id!=='me'?memberSafety.report(p.id,x.id):''}${p.id==='me'?`<button class="btn-soft small" data-vs="delete" data-id="${x.id}">${icon('trash')}Delete</button>`:`<button class="btn-outline small" data-vs="follow" data-id="${p.id}" aria-pressed="${data.following.includes(p.id)}">${icon(data.following.includes(p.id)?'check':'plus')}${data.following.includes(p.id)?'Following':'Follow'}</button>`}</div>${postContext(x)}<p class="vs-post-text" data-colour="${postColours.includes(x.colour)?x.colour:'Default'}">${mentionText(postBodyText(x))}</p>${tagLinks(x)}${feedMedia(x)}${postActions(x)}</article>`}
 function side(){return `<aside class="vs-sidebar"><article class="card"><div class="eyebrow">MAKE IT YOURS</div><h3>Your place in the Repbook</h3><p>Add a picture and a little about yourself so your profile feels like you.</p><a href="#/profile" class="btn-outline">Edit my profile</a></article><article class="card"><div class="eyebrow">EFFORT COUNTS</div><h3>Progress at your pace</h3><p>Training, nutrition and accountability build your progress. Reps and followers do not earn points.</p><a href="#/accountability" class="btn-outline">My accountability</a></article><article class="card"><h3>Meet the community</h3>${people.map(p=>`<a class="vs-person vs-member-link" href="#/repbook/member/${p.id}">${portrait(p.id)}<span><strong>${esc(p.name)}</strong><small>Member</small></span></a>`).join('')}</article></aside>`}
 window.ravnRepbookWrap=wrap;
+function followingPage(){
+ const links=data.following.map(id=>`<a href="#/repbook/member/${esc(id)}" aria-label="${esc(member(id).name)}" title="${esc(member(id).name)}">${portrait(id)}</a>`);
+ return wrap(links.length?`<div class="rep-following-grid" aria-label="Following">${links.join('')}</div>`:'<p class="vs-empty">You aren’t following anyone yet.</p>');
+}
 function visibleFeedPosts(){
  return [...data.posts,...samples].filter(item=>item.type==='post'&&(tab!=='following'||data.following.includes(item.author)));
 }
-function home(){const items=visibleFeedPosts();return wrap(`<div class="vs-layout repbook-feed"><div class="rep-main">${storyStrip({showReels:true})}<div class="vs-filters" aria-label="Feed filter"><button data-vs="filter" data-tab="all" aria-pressed="${tab==='all'}">${icon('feed')} Community</button><button data-vs="filter" data-tab="following" aria-pressed="${tab==='following'}">${icon('people')} Following</button></div>${items.length?items.map(post).join(''):'<div class="card vs-empty"><h3>Your feed starts here</h3><a class="btn-outline" href="#/repbook/members">Find people to follow</a></div>'}</div><aside class="vs-sidebar rep-profile-side">${window.repbookMemberSummary?.()||''}<a class="rep-glass rep-rank" href="#/repbook/journal">${icon('journal')} Journal</a></aside></div>`)}
+function home(){const items=visibleFeedPosts();return wrap(`<div class="vs-layout repbook-feed"><div class="rep-main">${storyStrip({showReels:true})}<div class="vs-filters" aria-label="Feed filter"><button data-vs="filter" data-tab="all" aria-pressed="${tab==='all'}">${icon('feed')} Community</button><button type="button" data-vs="following-page"><svg class="rep-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M2 20v-2a7 7 0 0 1 13-3m0-5 2 2 5-5"/></svg> Following</button></div>${items.length?items.map(post).join(''):'<div class="card vs-empty"><h3>Your feed starts here</h3><a class="btn-outline" href="#/repbook/members">Find people to follow</a></div>'}</div><aside class="vs-sidebar rep-profile-side">${window.repbookMemberSummary?.()||''}<a class="rep-glass rep-rank" href="#/repbook/journal">${icon('journal')} Journal</a></aside></div>`)}
 function reels(){
  const items=data.posts.filter(x=>x.type==='reel');
  return wrap(`${storyStrip({showPersonalMedia:false})}
@@ -1314,6 +1318,7 @@ render=function(){
  if(s.joined)window.repbookMessenger.sync();
  const custom=shared?sharedMediaView(shared):
   p==='/repbook/reels'?reels():
+  p==='/repbook/following'?followingPage():
   p==='/repbook/members'?members():
   p.startsWith('/repbook/member/')?profileView(p.split('/')[3]):null;
  if(custom!==null)document.querySelector('main.page').innerHTML=pageBack(shared?.home||backFallback(p))+custom;
@@ -1812,6 +1817,7 @@ document.addEventListener('click',async e=>{
     composer('reel',null,'tag',id);
    }else if(!match&&item)composer('reel',null,item.arenaMode,id);
   }else if(['create','add-media'].includes(action))composer(kind||'post');
+  else if(action==='following-page'){location.hash='/repbook/following'}
   else if(action==='filter'){tab=b.dataset.tab;render()}
   else if(action==='close')b.closest('dialog')?.close();
   else if(action==='manage-reels'||action==='manage-stories')manageMedia(action==='manage-reels'?'reel':'story');
