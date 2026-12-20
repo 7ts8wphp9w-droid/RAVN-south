@@ -1,6 +1,6 @@
-# Ravnsouth mobile — 0.2.3 Beta (build 6)
+# Ravnsouth mobile — 0.2.4 Beta (build 7)
 
-This dedicated mobile preparation branch is based on the exact website release commit `3f4dca10073172b969c93d1b9d18da8be58fdb55`. It does not change the production Render website. Android and iOS share the app identifier `com.ravnsouth.repbook`; keep it unless an existing Apple App Store Connect record has a different confirmed identifier. Build 6 advances the earlier Android versionCode 5; verify the latest uploaded build before signing.
+This dedicated mobile preparation branch is based on the exact website release commit `805981160d48710b0f1cd337ccc15764ecc744dc`. It does not change the production Render website. Android and iOS share the app identifier `com.ravnsouth.repbook`; keep it unless an existing Apple App Store Connect record has a different confirmed identifier. Build 7 advances the earlier Android versionCode 5; verify the latest uploaded build before signing.
 
 ## Reproducible builds
 Use Node 24, JDK 21, Android Studio with SDK 36/build-tools 36.0.0, and Xcode 26+ on macOS. From this branch:
@@ -26,7 +26,7 @@ iOS: open `ios/App/App.xcodeproj` in Xcode 26+, select the company's Apple team 
 - Native account emails and share links use https://ravnsouth.com/ instead of the app's local URL.
 - Owner-only Stripe test checkout disabled in native builds. Update the outdated messaging disclaimer in this native snapshot.
 - Native launcher retained from the earlier Android build; iOS uses the same emblem. Dark splash and existing purple glass site.
-- Android target SDK 36, min API 24; iOS marketing version 0.2.3 and deployment target 15. Build number 6.
+- Android target SDK 36, min API 24; iOS marketing version 0.2.4 and deployment target 15. Build number 7.
 
 ## Release gates (do not submit publicly yet)
 - Apple TestFlight and Google Play testing first. Test the complete user experience on real devices (including iOS/Android photo/video picker, sign-in and email reset, messaging/delivery, all emojis, feed/comments, profile, account deletion, offline/reconnect, keyboard, permissions and safe-area layout).
