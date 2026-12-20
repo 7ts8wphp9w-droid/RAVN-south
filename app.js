@@ -185,14 +185,14 @@ function showCoachWords(box,reply,answer,who){
      box.scrollTop=box.scrollHeight;
      if(index===words.length)return finish();
      const typed=word.trimEnd();
-     let delay=Math.min(650,205+typed.length*39);
-     if(/\n/.test(word))delay+=1150;
-     else if(/[.!?…]["'’”)]*$/.test(typed))delay+=850;
-     else if(/[,;:]["'’”)]*$/.test(typed))delay+=360;
+     let delay=Math.min(330,105+typed.length*20);
+     if(/\n/.test(word))delay+=650;
+     else if(/[.!?…]["'’”)]*$/.test(typed))delay+=410;
+     else if(/[,;:]["'’”)]*$/.test(typed))delay+=170;
      timer=setTimeout(tick,delay);
    }
    skip.onclick=finish;
-   timer=setTimeout(tick,1100);
+   timer=setTimeout(tick,550);
  });
 }
 
