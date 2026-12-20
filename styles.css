@@ -633,7 +633,7 @@ h1,h2,h3,h4,.brand,.nr-kicker,.btn,.btn-outline,.btn-soft,.nav a{
 
 /* Keep each action's text as its accessible name. */
 button:is([data-vs="delete"],[data-vs="delete-account"],[data-vs="remove-photo"],[data-dm="remove-chat"],[data-confirm-delete],[data-action="remove-goal"]){
-  display:inline-grid!important;place-items:center;vertical-align:middle;
+  position:relative;display:inline-grid!important;place-items:center;vertical-align:middle;
   width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
   flex:0 0 44px;padding:0!important;gap:0!important;border-radius:50%!important;
   font-size:0!important;line-height:0;letter-spacing:0!important;
@@ -643,6 +643,22 @@ button:is([data-vs="delete"],[data-vs="delete-account"],[data-vs="remove-photo"]
 }
 button:is([data-vs="delete"],[data-vs="delete-account"],[data-vs="remove-photo"],[data-dm="remove-chat"],[data-confirm-delete],[data-action="remove-goal"]) > svg{display:none!important}
 button:is([data-vs="delete"],[data-vs="delete-account"],[data-vs="remove-photo"],[data-dm="remove-chat"],[data-confirm-delete],[data-action="remove-goal"])::before{
-  content:"";grid-area:1/1;width:20px;height:20px;background:currentColor;
+  content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:20px;height:20px;background:currentColor;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+
+:is(.repbook-social,.dm-shell) nav.vs-nav.rep-dock{
+  display:flex;justify-content:space-around;align-items:center;flex-wrap:nowrap;
+  gap:3px;padding:0;border:0;background:none;box-shadow:none;
+  backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none
+}
+:is(.repbook-social,.dm-shell) nav.vs-nav.rep-dock a{
+  box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  flex:0 1 56px;min-width:0;width:56px;aspect-ratio:1;min-height:0;padding:0;gap:2px;
+  border-radius:50%;border:1px solid #80668d;color:#eee2f5;font-size:9px;line-height:1.15;
+  background:linear-gradient(145deg,#44344e,#231b2b 70%);box-shadow:inset 0 1px 2px #dfbcf544,0 2px 5px #0005;
+  pointer-events:auto
+}
+:is(.repbook-social,.dm-shell) nav.vs-nav.rep-dock a[aria-current=page]{
+  background:linear-gradient(145deg,#694d79,#392840);border-color:#ba94ca;color:white
 }
