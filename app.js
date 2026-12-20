@@ -174,16 +174,14 @@ function cleanCoachText(value){
 function showCoachWords(box,reply,answer,who){
  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){reply.textContent=answer;return}
  return new Promise(resolve=>{
-   const skip=document.createElement('button'), words=answer.match(/\S+\s*|\s+/g)||[];
-   skip.type='button';skip.className='btn-soft small';skip.textContent='Show full reply';
-   box.after(skip);
+   const words=answer.match(/\S+\s*|\s+/g)||[];
    reply.setAttribute('aria-busy','true');
    const text=document.createTextNode(''),cursor=document.createElement('span');
    cursor.textContent='';cursor.setAttribute('aria-hidden','true');
    let timer,index=0,finished=false;
    function finish(){
      if(finished)return;
-     finished=true;clearTimeout(timer);skip.remove();
+     finished=true;clearTimeout(timer);
      reply.textContent=answer;reply.removeAttribute('aria-busy');resolve();
    }
    function tick(){
@@ -205,7 +203,6 @@ function showCoachWords(box,reply,answer,who){
      const delay=38+Math.min(phrase.trim().length,32)*6+pause;
      timer=setTimeout(tick,delay);
    }
-   skip.onclick=finish;
    tick();
  });
 }
