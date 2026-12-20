@@ -215,10 +215,6 @@ async function sendCoachMessage(who,q){
  }
  const label=box.parentElement.querySelector('.coach-head .mini');
  if(label&&!preview)label.textContent=ai?'Live AI coaching':'Scripted demo';
- if(ai&&!preview&&!box.dataset.consent){
-   if(!confirm('Send your question and up to four recent messages to OpenAI for AI coaching? Leave out personal and medical details.'))return;
-   box.dataset.consent='yes';
- }
  const history=Array.from(box.querySelectorAll('[data-turn]')).slice(-4)
    .map(el=>(el.classList.contains('me')?'Member: ':'Coach: ')+el.textContent.slice(0,400));
  const bubble=(text,mine=false)=>{
