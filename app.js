@@ -157,8 +157,8 @@ function coachPage(who){
  if(!['jack','jill'].includes(who))return notFound();
  const name=who==='jack'?'Jack':'Jill';
  const focus=who==='jack'?'Training and nutrition':'Mentality coaching';
- return `<main class="coach-room" style="--coach-face:url('./assets/${who}-face.webp')">
- <header class="coach-photo"><img src="./assets/${who}-gym.webp" alt="Coach ${name} · ${focus}"><a href="#/ai-coaching" aria-label="Back to coaches"></a></header>
+ return `<main class="coach-room" style="--coach-face:url('./assets/${who}-face.webp?v=portrait2')">
+ <header class="coach-photo"><img src="./assets/${who}-gym.webp?v=portrait2" alt="Coach ${name} · ${focus}"><a href="#/ai-coaching" aria-label="Back to coaches"></a></header>
  <div id="coachChat" role="log" aria-live="polite"><div class="bubble">${coachOpeners[who]}</div></div>
  <div class="coach-compose"><input id="coachInput" aria-label="Message ${name}" placeholder="Message ${name}…" maxlength="350"><button type="button" data-action="coach" data-who="${who}" aria-label="Send message"><img src="./assets/messenger-wing.png" alt=""></button></div>
  </main>`;
@@ -195,18 +195,18 @@ function showCoachWords(box,reply,answer,who){
        const word=words[index++];
        phrase+=word;
        const ending=word.trimEnd();
-       if(/\n/.test(word))pause=760;
-       else if(/[.!?…]["'’”)]*$/.test(ending))pause=520;
-       else if(/[,;:—–]["'’”)]*$/.test(ending))pause=230;
-     }while(index<words.length && !pause && phrase.length<13);
+       if(/\n/.test(word))pause=160;
+       else if(/[.!?…]["'’”)]*$/.test(ending))pause=85;
+       else if(/[,;:—–]["'’”)]*$/.test(ending))pause=35;
+     }while(index<words.length && !pause && phrase.length<8);
      text.appendData(phrase);
      box.scrollTop=box.scrollHeight;
      if(index===words.length)return finish();
-     const delay=100+Math.min(phrase.trim().length,32)*13+pause;
+     const delay=32+Math.min(phrase.trim().length,32)*5+pause;
      timer=setTimeout(tick,delay);
    }
    skip.onclick=finish;
-   timer=setTimeout(tick,550);
+   tick();
  });
 }
 
