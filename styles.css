@@ -662,3 +662,12 @@ button:is([data-vs="delete"],[data-vs="delete-account"],[data-vs="remove-photo"]
 :is(.repbook-social,.dm-shell) nav.vs-nav.rep-dock a[aria-current=page]{
   background:linear-gradient(145deg,#694d79,#392840);border-color:#ba94ca;color:white
 }
+
+main.page:has(.rep-top) {position:relative}
+main.page:has(.rep-top) > .page-return{position:absolute;top:0;left:0;width:auto;z-index:2}
+.repbook-section .vs-shell .rep-header.rep-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:8px 0;min-height:44px}
+.rep-top .rep-header-actions{flex:0 0 100%;justify-content:center;margin:4px 0 0}
+.rep-top .rep-brand,.rep-top h1{margin:0}
+.repbook-section .rep-top + nav.vs-nav.rep-dock{position:static;inset:auto;margin:0 0 14px;width:100%;max-width:640px;margin-inline:auto}
+.rep-following-grid{display:grid;grid-template-columns:repeat(auto-fill,60px);gap:14px;justify-content:center;padding:18px 0}
+.rep-following-grid a,.rep-following-grid .vs-avatar{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;object-fit:cover}
