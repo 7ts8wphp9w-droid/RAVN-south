@@ -4,8 +4,6 @@
   let awaitingConfirmation=null;
   const ageField='<label style="display:flex;align-items:center;gap:.65rem"><input style="width:1.2rem;height:1.2rem;flex:none" type="checkbox" name="ageConfirmation" required> I confirm that I am 16 or older.</label>';
   const agreementVersion='2026-12-20';
-  const agreementLaunch=Date.parse('2026-12-20T03:44:18Z');
-  const needsAgreement=user=>Date.parse(user.created_at)>=agreementLaunch && user.user_metadata?.membership_agreement_version!==agreementVersion;
   const agreementField=`<div><p>Read the <a href="#/terms" target="_blank" rel="noopener">Terms and Conditions</a> and <a href="#/disclaimer" target="_blank" rel="noopener">Disclaimer</a> before you join. Both open separately.</p><label style="display:flex;align-items:flex-start;gap:.65rem"><input style="width:1.2rem;height:1.2rem;flex:none" type="checkbox" name="membershipAgreement" required> I have read and agree to the Terms and Conditions and acknowledge the Disclaimer.</label></div>`;
   const acceptance=()=>({membership_agreement_version:agreementVersion,membership_agreement_accepted_at:new Date().toISOString()});
   let recovering = recoveryRedirect;
@@ -37,7 +35,7 @@
       <p class="mini"><a href="#/privacy">Privacy notice</a></p>
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
       <p role="status">${recovering?'Open a fresh recovery link to continue.':''}</p><button class="gate-primary">Send reset link</button></form>`;
-    else if(awaitingConfirmation)body=`<form class="gate-form" id="age-confirmation-form"><h1>Before you enter</h1>${awaitingConfirmation.user_metadata?.age_16_plus_declared===true?'':ageField}${needsAgreement(awaitingConfirmation)?agreementField:''}<p role="status"></p><button class="gate-primary">Continue</button><button type="button" class="gate-secondary" data-logout>Log out</button></form>`;
+    else if(awaitingConfirmation)body=`<form class="gate-form" id="age-confirmation-form"><h1>Confirm your age</h1>${ageField}<p role="status"></p><button class="gate-primary">Continue</button><button type="button" class="gate-secondary" data-logout>Log out</button></form>`;
     else if(account)body='<nav><a class="gate-primary" style="width:min(100%, 15rem)" href="#/home">Enter site</a></nav>';
     else if(auth)body=`<form class="gate-form" id="gateway-form"><h1>${signup?'Join ravnsouth':'Log in'}</h1>
       <p class="mini"><a href="#/privacy">Privacy notice</a></p>
@@ -60,7 +58,7 @@
     account=null;awaitingConfirmation=null;ready=false;issue='';community.clear();premiumSandbox.reset();memberBilling.reset();
     s=structuredClone(defaults);render();
     try{
-      if(user && (user.user_metadata?.age_16_plus_declared!==true || needsAgreement(user))){
+      if(user && user.user_metadata?.age_16_plus_declared!==true){
         awaitingConfirmation=user;
         ready=true;
         render();
@@ -100,7 +98,7 @@
       if(button.disabled)return;
       button.disabled=true;
       try{
-        const {data,error}=await community.client.auth.updateUser({data:{age_16_plus_declared:true,...(form.elements.membershipAgreement?.checked?acceptance():{})}});
+        const {data,error}=await community.client.auth.updateUser({data:{age_16_plus_declared:true}});
         if(error)throw error;
         await session(data.user);
       }catch(error){form.querySelector('[role=status]').textContent=error.message}
