@@ -1,1 +1,1 @@
-window.ravnRelease = "0.2.3 Beta";
+window.ravnRelease = "0.2.4 Beta";
