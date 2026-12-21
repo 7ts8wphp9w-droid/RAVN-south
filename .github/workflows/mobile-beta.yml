@@ -85,14 +85,26 @@ jobs:
           python prepare-native.py
           npx cap sync
           python verify-release.py
-      - name: Compile unsigned iOS device archive
+      - name: Archive and export signed iOS app
         working-directory: mobile
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$PWD/build/Ravnsouth.xcarchive" CODE_SIGNING_ALLOWED=NO archive
-          ditto -c -k --sequesterRsrc --keepParent build/Ravnsouth.xcarchive build/Ravnsouth-1.0.2-build11-unsigned-xcarchive.zip
-      - name: Save unsigned archive (not an installable IPA)
+          set -euo pipefail
+          test -n "$ASC_KEY_ID" && test -n "$ASC_ISSUER_ID" && test -n "$ASC_KEY"
+          umask 077
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY" > "$KEY_PATH"
+          trap 'rm -f "$KEY_PATH"' EXIT
+          openssl pkey -in "$KEY_PATH" -noout
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$PWD/build/Ravnsouth.xcarchive" DEVELOPMENT_TEAM=2889S293KN CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" archive
+          python3 -c 'import plistlib; plistlib.dump(dict(method="app-store-connect",teamID="2889S293KN",signingStyle="automatic",destination="export"),open("build/ExportOptions.plist","wb"))'
+          xcodebuild -exportArchive -archivePath "$PWD/build/Ravnsouth.xcarchive" -exportPath "$PWD/build/export" -exportOptionsPlist "$PWD/build/ExportOptions.plist" -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Save signed IPA
         uses: actions/upload-artifact@v4
         with:
-          name: ravnsouth-1.0.2-build11-ios-unsigned
-          path: mobile/build/Ravnsouth-1.0.2-build11-unsigned-xcarchive.zip
+          name: ravnsouth-1.0.2-build11-ios-signed
+          path: mobile/build/export/*.ipa
           if-no-files-found: error
