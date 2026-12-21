@@ -1,6 +1,6 @@
-# Ravnsouth mobile — 1.0 (build 10)
+# Ravnsouth mobile — 1.0.2 (build 11)
 
-This dedicated mobile preparation branch is based on the exact website release commit `97b50420420bbed83dbd6bdeb25d9979b30eb5e0`. It does not change the production Render website. Android and iOS share the app identifier `com.ravnsouth.repbook`; keep it unless an existing Apple App Store Connect record has a different confirmed identifier. Build 10 advances the earlier Android versionCode 5; verify the latest uploaded build before signing.
+This dedicated mobile preparation branch is based on the exact website release commit `11333db3574a0e5f661f0e84e1e7bb1edf95cb6b`. It does not change the production Render website. Android and iOS share the app identifier `com.ravnsouth.repbook`; keep it unless an existing Apple App Store Connect record has a different confirmed identifier. Build 11 advances Android versionCode 10; verify the latest uploaded build before signing.
 
 ## Reproducible builds
 Use Node 24, JDK 21, Android Studio with SDK 36/build-tools 36.0.0, and Xcode 26+ on macOS. From this branch:
@@ -21,12 +21,13 @@ Android: `cd android && ./gradlew :app:assembleDebug :app:bundleRelease`. The de
 iOS: open `ios/App/App.xcodeproj` in Xcode 26+, select the company's Apple team and signing provisioning, archive for generic iOS device, then distribute to TestFlight. The unsigned CI archive is not an installable IPA. No signing credentials or store submissions are part of this branch.
 
 ## Scope
+- Compact People directory with followers/following, member search, quick follow, profile links and privacy-aware online status. Soft-faded AI coach banner. Website release 1.0.2.
 - Bundled local website assets (not a remote home-page iframe), paid programmes still locked, shared Supabase backend.
 - All 65 custom emojis, transparent artwork, standalone enlargement and latest Wings design/toolbar.
 - Native account emails and share links use https://ravnsouth.com/ instead of the app's local URL.
 - Owner-only Stripe test checkout disabled in native builds. Update the outdated messaging disclaimer in this native snapshot.
 - Native launcher retained from the earlier Android build; iOS uses the same emblem. Dark splash and existing purple glass site.
-- Android target SDK 36, min API 24; iOS marketing version 1.0 and deployment target 15. Build number 10.
+- Android target SDK 36, min API 24; iOS marketing version 1.0.2 and deployment target 15. Build number 11.
 
 ## Release gates (do not submit publicly yet)
 - Apple TestFlight and Google Play testing first. Test the complete user experience on real devices (including iOS/Android photo/video picker, sign-in and email reset, messaging/delivery, all emojis, feed/comments, profile, account deletion, offline/reconnect, keyboard, permissions and safe-area layout).
