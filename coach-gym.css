@@ -66,3 +66,15 @@
 .coach-shortcuts a{display:grid;place-items:center;width:clamp(32px,9vw,44px);height:clamp(32px,9vw,44px);border-radius:50%;border:1px solid #755e80;background:linear-gradient(150deg,#44324f,#19131f 78%);box-shadow:inset 0 1px 2px #dec4ee38;color:#ede2f3}
 .coach-shortcuts :is(svg,img){width:21px;height:21px;object-fit:contain}
 @media(max-width:700px){.topinner:has(.coach-shortcuts){gap:4px;padding-inline:8px}.topinner:has(.coach-shortcuts)>.brand{min-width:0;flex:1}.topinner:has(.coach-shortcuts) .brand-logo{max-width:100%}.topactions:has(.coach-shortcuts){gap:4px}}
+
+
+/* Blend the approved coach-selection artwork into the page without fading either raven. */
+.gym-hub .gym-choice > img[src$="/ai-choose.webp"] {
+  mix-blend-mode: lighten;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 3.5%, #000 96.5%, transparent),
+                      linear-gradient(to bottom, transparent, #000 20%, #000 76%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 3.5%, #000 96.5%, transparent),
+              linear-gradient(to bottom, transparent, #000 20%, #000 76%, transparent);
+  mask-composite: intersect;
+}
