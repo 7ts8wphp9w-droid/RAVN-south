@@ -490,7 +490,7 @@ function showAlerts(){
  try{localStorage.setItem('repbook-alerts/'+community.identity(),JSON.stringify(rows.map(row=>row.key)))}catch{}
  document.querySelector('[data-vs="alerts"]').outerHTML=alertsButton();
 }
-const intro=()=>`<header class="vs-heading rep-header rep-top"><a href="#/" class="rep-brand" aria-label="RAVN South home"><img src="./assets/ravn-angular-logo.png" alt="RAVN South"></a><h1>${path()==='/repbook/challenges'?'ARENA':'REPBOOK'}</h1><div class="rep-header-actions"><a class="rep-glass" href="#/home" aria-label="Ravnsouth home" title="Home">${icon('feed')}</a>${alertsButton()}<a class="rep-glass rep-ai-link" href="#/ai-coaching" aria-label="AI coaching with Jack and Jill"><img src="./assets/repbook-ai.svg" width="36" height="36" alt=""></a>${window.repbookMessenger.navLink()}</div></header>${navBar()}`;
+const intro=()=>`<header class="vs-heading rep-header rep-top"><a href="#/" class="rep-brand" aria-label="RAVN South home"><img src="./assets/ravn-angular-logo.png" alt="RAVN South"></a><h1>${path()==='/repbook/challenges'?'ARENA':'REPBOOK'}</h1><div class="rep-header-actions"><a class="rep-glass" href="#/home" aria-label="Ravnsouth home" title="Home">${icon('feed')}</a><button type="button" class="rep-glass" data-vs="logout" aria-label="Log out" title="Log out"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H4v16h6m5-12 4 4-4 4m-7-4h11"/></svg></button>${alertsButton()}<a class="rep-glass rep-ai-link" href="#/ai-coaching" aria-label="AI coaching with Jack and Jill"><img src="./assets/repbook-ai.svg" width="36" height="36" alt=""></a>${window.repbookMessenger.navLink()}</div></header>${navBar()}`;
 const wrap=body=>`<section class="section repbook-section"><div class="wrap vs-shell">${intro()}<input id="vs-photo" type="file" accept="image/*" hidden aria-label="Choose profile picture">${body}</div></section>`;
 window.ravnArenaProfile = () => ({name:s.name,bio:data.bio,picture:profilePhotoWithLevel(photoButton('vs-large'))});
 window.ravnArenaUpload = kind => composer('reel', null, kind);
@@ -1741,6 +1741,17 @@ document.addEventListener('submit',async event=>{
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-vs]');if(!b)return;const {vs:action,id,kind}=b.dataset;
  try{
+  if(action==='logout'){
+   if(b.disabled)return;
+   b.disabled=true;
+   try{
+    const {error}=await community.client.auth.signOut({scope:'local'});
+    if(error)throw error;
+    location.replace(location.pathname+'#/login');
+    location.reload();
+   }finally{b.disabled=false}
+   return;
+  }
   if(action==='alerts'){showAlerts();return}
   if(action==='analytics'){await showAnalytics();return}
   if(action==='follow'||action==='like'){
