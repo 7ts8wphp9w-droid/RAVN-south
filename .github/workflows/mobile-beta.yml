@@ -1,7 +1,7 @@
-name: Ravnsouth 0.2.4 beta mobile build
+name: Ravnsouth 1.0 mobile build
 on:
   push:
-    branches: [mobile/0.2.4-beta]
+    branches: [mobile/1.0-build10]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: node tests/ravn-emoji-render.mjs
-      - run: git show 805981160d48710b0f1cd337ccc15764ecc744dc:release.js
+      - run: git show 97b50420420bbed83dbd6bdeb25d9979b30eb5e0:release.js
       - name: Prepare native projects
         working-directory: mobile
         run: |
@@ -55,7 +55,7 @@ jobs:
       - name: Save test APK and unsigned release bundle
         uses: actions/upload-artifact@v4
         with:
-          name: ravnsouth-0.2.4-android
+          name: ravnsouth-1.0-build10-android
           path: |
             mobile/android/app/build/outputs/apk/debug/app-debug.apk
             mobile/android/app/build/outputs/bundle/release/app-release.aab
@@ -89,10 +89,10 @@ jobs:
         working-directory: mobile
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$PWD/build/Ravnsouth.xcarchive" CODE_SIGNING_ALLOWED=NO archive
-          ditto -c -k --sequesterRsrc --keepParent build/Ravnsouth.xcarchive build/Ravnsouth-0.2.4-unsigned-xcarchive.zip
+          ditto -c -k --sequesterRsrc --keepParent build/Ravnsouth.xcarchive build/Ravnsouth-1.0-build10-unsigned-xcarchive.zip
       - name: Save unsigned archive (not an installable IPA)
         uses: actions/upload-artifact@v4
         with:
-          name: ravnsouth-0.2.4-ios-unsigned
-          path: mobile/build/Ravnsouth-0.2.4-unsigned-xcarchive.zip
+          name: ravnsouth-1.0-build10-ios-unsigned
+          path: mobile/build/Ravnsouth-1.0-build10-unsigned-xcarchive.zip
           if-no-files-found: error
