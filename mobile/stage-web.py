@@ -2,7 +2,7 @@
 import subprocess, pathlib, re, shutil
 base=pathlib.Path(__file__).resolve().parent
 repo=base.parent
-release="97b50420420bbed83dbd6bdeb25d9979b30eb5e0"
+release="11333db3574a0e5f661f0e84e1e7bb1edf95cb6b"
 web=base/'www'
 if web.exists(): shutil.rmtree(web)
 web.mkdir()
@@ -17,5 +17,5 @@ for name in paths:
 assert count>=144, count
 for name in ['member-billing.js','coach-gym.css','assets/ai-choose.webp','assets/ai-jack.webp','assets/ai-jill.webp','assets/jack-jill-gym.webp']:
     assert (web/name).is_file(),name
-assert '1.0' in (web/'release.js').read_text()
+assert (web/'release.js').read_text().strip() == 'window.ravnRelease = "1.0.2";'
 print(f'Staged {count} web assets from {release}')
