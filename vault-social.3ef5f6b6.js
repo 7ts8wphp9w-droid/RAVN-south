@@ -1085,7 +1085,81 @@ function sharedMediaView(route){
   <a class="btn-outline" href="#${route.home}">Back to ${route.label}</a>
  </section>`);
 }
-function members(){return wrap(`<h2>FIND YOUR PEOPLE</h2><p>Follow each other to see badges and trophies on your profiles.</p><div class="grid cols3">${people.map(p=>`<article class="card">${profilePhotoWithLevel(portrait(p.id,'vs-large'),p.level)}<h3>${esc(p.name)}</h3><p>${esc(p.bio)}</p><a href="#/repbook/member/${p.id}" class="btn-outline">View profile</a></article>`).join('')}</div>`)}
+// People directory: keep the original header and navigation, and render only compact
+// connected-member rows unless a search is active. The source list respects profile RLS.
+const PEOPLE_PAGE=40;
+let peopleQuery='', peopleLimit=PEOPLE_PAGE, peopleOwner=null, presenceRead=0, peopleSearchTimer;
+function directoryMatches(){
+ const me=community.identity(), follows=new Set(data.following);
+ for(const relation of allFollows)if(relation.followed_id===me)follows.add(relation.follower_id);
+ const query=peopleQuery.trim().replace(/^@/,'').trim().toLocaleLowerCase();
+ return people.filter(p=>query ? p.name.toLocaleLowerCase().includes(query) : follows.has(p.id))
+  .sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+}
+function directoryRow(p){
+ const id=esc(p.id), name=esc(p.name);
+ const levelLabel=Number.isSafeInteger(p.level)&&p.level>0
+  ? `<span class="profile-level" aria-label="Level ${p.level}">LVL ${p.level}</span>`:'';
+ const follow=data.following.includes(p.id)?'':
+  `<button type="button" class="rep-people-follow" data-vs="follow" data-id="${id}" aria-label="Follow ${name}" title="Follow ${name}">${icon('plus')}</button>`;
+ return `<li class="rep-people-row">
+  <a class="rep-people-profile" href="#/repbook/member/${id}">
+   <span class="rep-people-photo">${portrait(p.id)}</span>
+   <span class="rep-people-identity"><strong>${name}</strong>${levelLabel}</span>
+   <span class="rep-people-status" data-people-status="${id}" role="img" aria-label="Checking online status" title="Checking online status"></span>
+  </a>${follow}</li>`;
+}
+function directoryResults(){
+ const matches=directoryMatches();
+ const empty=peopleQuery.trim()?'No members found.':'No followers or following yet. Search to find new people.';
+ return `<ul class="rep-people-list" aria-label="Members">${matches.slice(0,peopleLimit).map(directoryRow).join('')}</ul>
+ ${matches.length?'':`<p class="mini rep-people-empty">${empty}</p>`}
+ ${matches.length>peopleLimit?'<button type="button" class="btn-outline rep-people-more" data-people-more>Show more</button>':''}`;
+}
+function members(){
+ const me=community.identity();
+ if(peopleOwner!==me){peopleOwner=me;peopleQuery='';peopleLimit=PEOPLE_PAGE}
+ return wrap(`<section class="rep-people-directory"><h2>FIND YOUR PEOPLE</h2><p>Follow each other to see badges and trophies on your profiles.</p>
+  <label class="rep-people-search">${icon('search')}<input id="rep-people-search" type="search" aria-label="Search members" placeholder="Search members…" maxlength="80" autocomplete="off" value="${esc(peopleQuery)}"></label>
+  <div id="rep-people-results">${directoryResults()}</div></section>`);
+}
+async function refreshMemberPresence(){
+ const root=document.getElementById('rep-people-results');
+ if(!root||document.hidden||path()!=='/repbook/members'||!s.joined)return;
+ const dots=[...root.querySelectorAll('[data-people-status]')];
+ if(!dots.length)return;
+ const request=++presenceRead;
+ let active;
+ try{active=new Set(await community.onlineMembers(dots.map(dot=>dot.dataset.peopleStatus)))}catch{}
+ if(request!==presenceRead||!root.isConnected)return;
+ for(const dot of dots){
+  const online=active?.has(dot.dataset.peopleStatus);
+  const label=online===true?'Online':online===false?'Offline':'Online status unavailable';
+  dot.dataset.online=online===true?'true':online===false?'false':'unknown';
+  dot.setAttribute('aria-label',label);dot.title=label;
+ }
+}
+function refreshPeopleResults(){
+ const root=document.getElementById('rep-people-results');
+ if(!root)return;
+ root.innerHTML=directoryResults();
+ root.querySelectorAll('[data-media]').forEach(loadTile);
+ void refreshMemberPresence();
+}
+document.addEventListener('input',event=>{
+ if(event.target.id!=='rep-people-search')return;
+ peopleQuery=event.target.value;peopleLimit=PEOPLE_PAGE;
+ clearTimeout(peopleSearchTimer);peopleSearchTimer=setTimeout(refreshPeopleResults,100);
+});
+document.addEventListener('click',event=>{
+ if(!event.target.closest('[data-people-more]'))return;
+ peopleLimit+=PEOPLE_PAGE;refreshPeopleResults();
+});
+window.addEventListener('hashchange',()=>{
+ if(path()!=='/repbook/members'){clearTimeout(peopleSearchTimer);peopleQuery='';peopleLimit=PEOPLE_PAGE}
+});
+setInterval(refreshMemberPresence,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshMemberPresence()});
 function editProfile(){const posts=data.posts.filter(item=>item.author==='me');openDialog(`<form id="vs-profile" class="card"><h3>Edit profile</h3><button type="button" class="btn-outline" data-vs="choose-photo">Change profile picture</button>${posts.some(item=>item.type==='reel')?'<button type="button" class="btn-outline" data-vs="manage-reels">Manage reels</button>':''}${activeStories().length?'<button type="button" class="btn-outline" data-vs="manage-stories">Manage stories</button>':''}<label class="field"><span>Display name</span><input name="displayName" maxlength="45" required minlength="2" value="${esc(s.name)}"></label><label class="field"><span>My Bio</span><textarea name="bio" maxlength="300" rows="3">${esc(data.bio)}</textarea></label><label class="field"><span>Profile visibility preference</span><select name="visibility"><option value="members" ${s.visibility==='members'?'selected':''}>Members</option><option value="private" ${s.visibility==='private'?'selected':''}>Private</option></select></label><p class="mini">A private profile hides your name and bio from the member directory.</p><div class="vs-actions"><button class="btn" type="submit">Save changes</button><button class="btn-outline" type="button" data-logout>Log out</button>${profilePath?'<button class="btn-soft" type="button" data-vs="remove-photo">Remove photo</button>':''}</div><button type="button" class="btn-outline" data-vs="delete-account">Delete account</button><p id="vs-save-status" role="status"></p></form>`,"Edit profile")}
 function ownerPanel(){
  const stats=community.ownerOverview();
@@ -1563,6 +1637,13 @@ async function loadTile(el){
   if(status)status.hidden=true;
  }catch(error){
   if(status)status.textContent=error.message==='Upload unavailable on this device'?error.message:'Tap to open video';
+  else if(el.isConnected&&el.closest('.rep-people-photo')){
+   const fallback=document.createElement('span');
+   fallback.className=el.className;
+   fallback.setAttribute('aria-hidden','true');
+   fallback.textContent=el.closest('.rep-people-row')?.querySelector('strong')?.textContent?.slice(0,1)||'?';
+   el.replaceWith(fallback);
+  }
   else if(el.isConnected&&!el.nextElementSibling?.hasAttribute('data-media-error'))
    el.insertAdjacentHTML('afterend','<p class="mini" data-media-error>This upload is unavailable on this device.</p>');
  }
@@ -1603,7 +1684,9 @@ function hydrate(){
  };
  feedViewObserver.disconnect();
  document.querySelectorAll('article [data-reel-views]').forEach(label=>feedViewObserver.observe(label));
- document.querySelectorAll('[data-media]').forEach(loadTile)}
+ document.querySelectorAll('[data-media]').forEach(loadTile);
+ void refreshMemberPresence();
+}
 function mediaLimits(kind='post') {
  return kind==='story'?{videoMB:25,seconds:60}:{videoMB:25,seconds:180};
 }
@@ -1757,7 +1840,7 @@ document.addEventListener('click',async e=>{
   if(action==='follow'||action==='like'){
    if(b.disabled)return;b.disabled=true;
    try{
-    if(action==='follow'){const removing=data.following.includes(id),chime=removing?null:repbookSounds.follow();await community.follow(id,removing);chime?.();await refreshCommunity()}
+    if(action==='follow'){const removing=data.following.includes(id),chime=removing?null:repbookSounds.follow();await community.follow(id,removing);chime?.();await window.loadCommunity();if(path()==='/repbook/members'&&document.getElementById('rep-people-results'))refreshPeopleResults();else render()}
     else{const liked=data.likes.includes(id);const sound=liked?null:repbookSounds.rep();await community.like(id,liked);sound?.();likeCounts.set(id,Math.max(0,(likeCounts.get(id)||0)+(liked?-1:1)));const ids=(reactors.get(id)||[]).filter(person=>person!=='me');
       if(!liked)ids.push('me');
       reactors.set(id,ids);
@@ -1882,7 +1965,8 @@ async function updateFeed(){
  refreshing=true;try{
  const key=deviceKey(),previous=enabled()?new Set(activityAlerts().map(row=>row.key)):null;
  await window.loadCommunity();void notifyActivity(previous,key);
- if(!onJournal()&&!document.querySelector('dialog[open],form :focus'))render()}catch{}finally{refreshing=false}
+ if(path()==='/repbook/members'&&document.getElementById('rep-people-results'))refreshPeopleResults();
+ else if(!onJournal()&&!document.querySelector('dialog[open],form :focus'))render()}catch{}finally{refreshing=false}
 }
 setInterval(updateFeed,60000);
 window.addEventListener('focus',updateFeed);
