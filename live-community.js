@@ -10,6 +10,33 @@ const community = (() => {
     : null;
   let loginReward = null;
   let user = null, ownerOverview = null;
+  let presenceTimer = null, presenceBusy = false, presenceGeneration = 0;
+  function stopPresence(){
+    clearInterval(presenceTimer); presenceTimer=null;
+    presenceGeneration++; presenceBusy=false;
+  }
+  async function pulsePresence(){
+    if(!user || !presenceTimer || presenceBusy || document.hidden || !navigator.onLine)return;
+    const generation=presenceGeneration;
+    presenceBusy=true;
+    try{await result(client.rpc('repbook_presence_heartbeat'))}
+    catch{/* Presence is optional; never block login or the feed. */}
+    finally{if(generation===presenceGeneration)presenceBusy=false}
+  }
+  function startPresence(){
+    stopPresence();
+    presenceTimer=setInterval(pulsePresence,30000);
+    void pulsePresence();
+  }
+  document.addEventListener('visibilitychange',pulsePresence);
+  window.addEventListener('online',pulsePresence);
+  async function onlineMembers(ids){
+    if(!ids.length)return [];
+    const batches=[];
+    for(let i=0;i<ids.length;i+=40)
+      batches.push(result(client.from('vault_member_presence').select('user_id').in('user_id',ids.slice(i,i+40))));
+    return (await Promise.all(batches)).flat().map(row=>row.user_id);
+  }
   async function result(request) {
     const {data,error}=await request;
     if(error) throw new Error(error.message);
@@ -92,6 +119,7 @@ const community = (() => {
     if(user?.id!==account.id)return;
     if(!row)await result(client.from('vault_profiles').upsert({id:user.id,display_name:String(user.user_metadata?.display_name||'Member').trim().slice(0,45)||'Member'},{onConflict:'id',ignoreDuplicates:true}));
     if(user?.id!==account.id)return;
+    startPresence();
     if(referral||uuidPattern.test(account.user_metadata?.arena_referral)){
       return result(client.rpc('arena_attribute_campaign_member',referral||{link:null,target_challenge:null}))
         .catch(error=>console.warn('Challenge referral failed',error.message));
@@ -106,12 +134,12 @@ const community = (() => {
     await result(currentlySet?client.from(table).delete().match(keys):client.from(table).upsert(keys,{ignoreDuplicates:true}));
   }
   return {client,identity,prepare,snapshot,upload,journalProgress,recordJournalEntry,journalEntries,reelViews,
-    referral,
+    referral,onlineMembers,
     recordReferralOpen:()=>referral?result(client.rpc('arena_record_campaign_open',referral)):Promise.resolve(),
     analytics:()=>result(client.rpc('repbook_analytics')),
     createCampaignLink:(id,name)=>result(client.rpc('arena_create_campaign_link',{target_challenge:id,creator_label:name})),
     ownerOverview:()=>ownerOverview,
-    clear(){loginReward=null;user=null;ownerOverview=null},
+    clear(){stopPresence();loginReward=null;user=null;ownerOverview=null},
     signed:async key=>(await result(bucket.createSignedUrl(key,3600))).signedUrl,
     removeFile:key=>result(bucket.remove([key])),
     profile:fields=>result(client.from('vault_profiles').update(fields).eq('id',identity())),
