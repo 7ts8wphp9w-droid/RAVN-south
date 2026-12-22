@@ -41,7 +41,7 @@ const memberBilling=(()=>{
    const selected=monthlyPlans.find(([key])=>key===active());
    const sandbox=catalogue.environment==='sandbox';
    const message=notice||(sandbox&&native.managed?'Sandbox subscription verified. This test does not activate production membership.':selected?selected[1].replace('&amp;','&')+' membership active.':native.managed?'Store subscription verified. Refresh membership to check access.':catalogue.purchasesEnabled&&native.ready?(sandbox?'Apple sandbox test — no real charges.':'Plans renew monthly until cancelled in your Apple subscriptions.'):loading?'Checking App Store subscriptions…':'App Store purchase verification is not available. You can refresh existing membership.');
-   return '<p role="status">'+esc(message)+'</p>'+(catalogue.purchasesEnabled?'<button class="btn-soft" data-member-payment="restore">Restore Purchases</button> ':'')+'<button class="btn-soft" data-member-payment="status">Refresh membership</button>';
+   return '<p role="status">'+esc(message)+'</p>'+((native.managed||state.provider==='apple')?'<button class="btn" data-member-payment="manage">Manage Apple subscription</button> ':'')+(catalogue.purchasesEnabled?'<button class="btn-soft" data-member-payment="restore">Restore Purchases</button> ':'')+'<button class="btn-soft" data-member-payment="status">Refresh membership</button>';
  }
  function buy(id,title,amount){
    const sandbox=catalogue.environment==='sandbox';
@@ -52,6 +52,7 @@ const memberBilling=(()=>{
    if(!b||busy||premiumSandbox.enabled())return;
    const action=b.dataset.memberPayment;
    if(action==='status')return refresh();
+   if(action==='manage'&&store()){try{await store().manage();await refresh()}catch{notice='Unable to open Apple subscription management.';render()}return}
    if(!store()||catalogue.purchasesEnabled!==true||!['purchase','restore'].includes(action))return;
    const id=epoch;busy=true;b.disabled=true;notice='';
    try{
