@@ -1,6 +1,7 @@
 import StoreKit
 import Capacitor
 import Foundation
+import UIKit
 
 // Leave the server's sandbox and production readiness flags disabled until
 // provider credentials, notification delivery and membership activation pass testing.
@@ -13,7 +14,8 @@ public class RavnStoreBillingPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "syncExisting", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "syncExisting", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "manage", returnType: CAPPluginReturnPromise)
     ]
     private let ids = Set(["com.ravnsouth.jack.monthly", "com.ravnsouth.jill.monthly", "com.ravnsouth.both.monthly", "com.ravnsouth.programmes.monthly", "com.ravnsouth.premium.monthly"])
     private let endpoint = URL(string: "https://boalacuzelujpifbbptm.supabase.co/functions/v1/apple-member-billing")!
@@ -118,6 +120,15 @@ public class RavnStoreBillingPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    @objc func manage(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            do {
+                guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }) else { throw BillingError() }
+                try await AppStore.showManageSubscriptions(in: scene)
+                call.resolve()
+            } catch { call.reject("Unable to open Apple subscription management") }
+        }
+    }
     @objc func restore(_ call: CAPPluginCall) { recover(call, explicit: true) }
     @objc func syncExisting(_ call: CAPPluginCall) { recover(call, explicit: false) }
     private func recover(_ call: CAPPluginCall, explicit: Bool) {
