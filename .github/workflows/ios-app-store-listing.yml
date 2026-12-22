@@ -1,0 +1,94 @@
+name: Ravnsouth iOS 1.0.2 build 11 listing preparation
+on:
+  push:
+    branches: [ios/app-store-1.0.2-build11]
+    paths: ['.github/workflows/ios-app-store-listing.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios-listing-preparation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install PyJWT cryptography
+      - name: Verify and attach only the requested iOS build and public privacy URL
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os,json,time,urllib.request,urllib.parse,urllib.error,jwt
+          base='https://api.appstoreconnect.apple.com/v1'
+          now=int(time.time())
+          token=jwt.encode({'iss':os.environ['ASC_ISSUER_ID'],'iat':now,'exp':now+1000,'aud':'appstoreconnect-v1'},os.environ['ASC_KEY'],algorithm='ES256',headers={'kid':os.environ['ASC_KEY_ID']})
+          def req(path, params=None, method='GET', data=None):
+              url=base+path+('?' + urllib.parse.urlencode(params) if params else '')
+              headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'}
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,data=json.dumps(data).encode() if data is not None else None,headers=headers,method=method),timeout=45) as r:
+                      return json.load(r) if r.status!=204 else None
+              except urllib.error.HTTPError as e:
+                  try: codes=[x.get('code','unknown') for x in json.load(e).get('errors',[])]
+                  except Exception: codes=[]
+                  raise RuntimeError(f'Apple API {method} {path}: HTTP {e.code} {codes}') from None
+          def one(items,label):
+              if len(items)!=1: raise RuntimeError(f'Expected one {label}; found {len(items)}')
+              return items[0]
+          policy='https://ravnsouth.com/privacy-policy.html'
+          with urllib.request.urlopen(policy,timeout=30) as r:
+              assert r.status==200 and r.url==policy
+              p=r.read().decode()
+              assert 'Privacy policy' in p and 'RAVNSOUTH LTD' in p and 'Retention and deletion' in p
+          print('Public privacy policy HTTP 200 verified')
+          app=one(req('/apps',{'filter[bundleId]':'com.ravnsouth.repbook'})['data'],'Ravnsouth bundle ID')
+          aid=app['id']
+          versions=req('/apps/'+aid+'/appStoreVersions',{'filter[platform]':'IOS','limit':200})['data']
+          print('iOS listing versions:', [(v['attributes']['versionString'],v['attributes'].get('appVersionState',v['attributes'].get('appStoreState'))) for v in versions])
+          v=one([v for v in versions if v['attributes']['versionString']=='1.0.2'],'iOS listing version 1.0.2')
+          vid=v['id']; state=v['attributes'].get('appVersionState',v['attributes'].get('appStoreState'))
+          if state not in ['PREPARE_FOR_SUBMISSION','READY_FOR_REVIEW','METADATA_REJECTED','REJECTED','DEVELOPER_REJECTED']:
+              raise RuntimeError('iOS version is not in editable submission state: '+str(state))
+          pre=req('/apps/'+aid+'/preReleaseVersions',{'filter[version]':'1.0.2','filter[platform]':'IOS'})['data']
+          pre=one(pre,'1.0.2 iOS prerelease version')
+          build=one(req('/builds',{'filter[app]':aid,'filter[preReleaseVersion]':pre['id'],'filter[version]':'11','filter[expired]':'false','filter[processingState]':'VALID'})['data'],'valid iOS build 11')
+          bid=build['id']
+          selected=req('/appStoreVersions/'+vid+'/relationships/build').get('data')
+          if not selected or selected['id']!=bid:
+              req('/appStoreVersions/'+vid+'/relationships/build',method='PATCH',data={'data':{'type':'builds','id':bid}})
+              print('Selected valid version 1.0.2 build 11 on the iOS listing')
+          assert req('/appStoreVersions/'+vid+'/relationships/build')['data']['id']==bid
+          print('Build 11 selection verified')
+          print('Non-exempt encryption declaration set:',build['attributes'].get('usesNonExemptEncryption') is not None)
+          # App information may contain editable and historical records. Change editable record only.
+          infos=req('/apps/'+aid+'/appInfos')['data']
+          editable=[i for i in infos if i['attributes'].get('appStoreState') in ['PREPARE_FOR_SUBMISSION','READY_FOR_REVIEW','METADATA_REJECTED','REJECTED','DEVELOPER_REJECTED']]
+          if not editable and len(infos)==1: editable=infos
+          info=one(editable,'editable app info')
+          for loc in req('/appInfos/'+info['id']+'/appInfoLocalizations')['data']:
+              l=loc['attributes']['locale']
+              if loc['attributes'].get('privacyPolicyUrl')!=policy:
+                  req('/appInfoLocalizations/'+loc['id'],method='PATCH',data={'data':{'type':'appInfoLocalizations','id':loc['id'],'attributes':{'privacyPolicyUrl':policy}}})
+              verified=req('/appInfoLocalizations/'+loc['id'])['data']['attributes'].get('privacyPolicyUrl')
+              assert verified==policy
+              print('Apple privacy policy URL verified for locale',l)
+          locs=req('/appStoreVersions/'+vid+'/appStoreVersionLocalizations')['data']
+          for l in locs:
+              print('Locale',l['attributes']['locale'],'description/keywords/support present:',[bool(l['attributes'].get(k)) for k in ['description','keywords','supportUrl']])
+              try:
+                  sets=req('/appStoreVersionLocalizations/'+l['id']+'/appScreenshotSets')['data']
+                  for s in sets:
+                      shots=req('/appScreenshotSets/'+s['id']+'/appScreenshots')['data']
+                      print('Screenshot type',s['attributes']['screenshotDisplayType'],'count',len(shots),'states',[x['attributes'].get('assetDeliveryState',{}).get('state') for x in shots])
+              except RuntimeError as e: print('Screenshot inventory unavailable:',str(e))
+          r=req('/appStoreVersions/'+vid+'/appStoreReviewDetail')['data']['attributes']
+          print('Review contact complete:',all(r.get(k) for k in ['contactFirstName','contactLastName','contactPhone','contactEmail']))
+          print('Review login available:',bool(r.get('demoAccountName') and r.get('demoAccountPassword')))
+          print('Submission not performed by this preparatory workflow')
+          
+          PY
