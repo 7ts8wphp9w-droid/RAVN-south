@@ -86,10 +86,17 @@ jobs:
                   assert any(decimal.Decimal(x[0])==decimal.Decimal(amount) for x in current if x[0] is not None), 'Existing price differs; not changing automatically'
                   print('Existing UK price',pid,amount)
               else:
+                  # ONE_MONTH renewal paid up front, not a 12-month monthly instalment commitment.
+                  availability=req('/subscriptions/'+sid+'/planAvailabilities',{'include':'availableTerritories','limit':50})
+                  if not availability['data']:
+                      req('/subscriptionPlanAvailabilities',data={'data':{'type':'subscriptionPlanAvailabilities','attributes':{'planType':'UPFRONT','availableInNewTerritories':False},'relationships':{'subscription':rel('subscriptions',sid),'availableTerritories':{'data':[{'type':'territories','id':'GBR'}]}}}})
+                      print('Configured UK draft availability',pid)
+                  else:
+                      assert any(p.get('attributes',{}).get('planType')=='UPFRONT' for p in availability['data']), 'Existing plan availability requires review'
                   rsp=req('/subscriptions/'+sid+'/pricePoints',{'filter[territory]':'GBR','include':'territory','limit':200})
                   points=[p for p in rsp['data'] if decimal.Decimal(p['attributes']['customerPrice'])==decimal.Decimal(amount)]
                   point=one(points,'exact UK price '+amount)
-                  req('/subscriptionPrices',data={'data':{'type':'subscriptionPrices','attributes':{'preserveCurrentPrice':True},'relationships':{'subscription':rel('subscriptions',sid),'subscriptionPricePoint':rel('subscriptionPricePoints',point['id'])}}})
+                  req('/subscriptionPrices',data={'data':{'type':'subscriptionPrices','attributes':{'startDate':None,'planType':'UPFRONT'},'relationships':{'subscription':rel('subscriptions',sid),'subscriptionPricePoint':rel('subscriptionPricePoints',point['id'])}}})
                   assert any(decimal.Decimal(x[0])==decimal.Decimal(amount) for x in uk_prices() if x[0] is not None)
                   print('Set and verified UK price',pid,amount)
           status=req('/appStoreVersions/'+version['id'])['data']['attributes']
