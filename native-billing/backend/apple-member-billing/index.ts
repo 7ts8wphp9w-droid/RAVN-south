@@ -5,7 +5,7 @@ const env=(key:string)=>Deno.env.get(key)?.trim()||'';
 const db=env('SUPABASE_URL'), service=env('SUPABASE_SERVICE_ROLE_KEY'), anon=env('SUPABASE_ANON_KEY');
 const appleKey=env('APPLE_IAP_PRIVATE_KEY'), issuer=env('APPLE_IAP_ISSUER_ID'), keyId=env('APPLE_IAP_KEY_ID');
 const configured=!!(appleKey.includes('-----BEGIN PRIVATE KEY-----') && issuer && keyId);
-const enabled=(e:'production'|'sandbox')=>configured && env(e==='production'?'APPLE_BILLING_ENABLED':'APPLE_BILLING_SANDBOX_ENABLED')==='true';
+const enabled=(e:'production'|'sandbox')=>configured && (e==='production'?env('APPLE_BILLING_ENABLED')==='true'&&env('RAVN_NATIVE_MEMBER_ACCESS_READY')==='true':env('APPLE_BILLING_SANDBOX_ENABLED')==='true');
 const origins=new Set(['https://ravnsouth.com','https://www.ravnsouth.com','capacitor://localhost','https://localhost']);
 const certificateUrl='https://www.apple.com/certificateauthority/AppleRootCA-G3.cer';
 const certificateHash='63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179';
