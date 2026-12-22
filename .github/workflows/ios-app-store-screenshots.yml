@@ -9,7 +9,7 @@ permissions:
 jobs:
   ios-app-store-screenshots:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -160,9 +160,19 @@ jobs:
               // No changes to visuals, account privileges, content, or production build.
               const c=await fetch('./_ios_screenshot_login.json',{cache:'no-store'}).then(r=>r.json());
               location.hash='#/fitness-programmes';
-              const {data,error}=await community.client.auth.signInWithPassword(c);
-              if(error||!data.user||data.user.user_metadata?.age_16_plus_declared!==true) return;
-              for(let i=0;i<45;i++){
+              let result;
+              for(let i=0;i<90;i++){
+                try {
+                  if(typeof community!=='undefined' && community.client?.auth){
+                    result=await community.client.auth.signInWithPassword(c);
+                    if(result.data?.user && !result.error) break;
+                  }
+                } catch(e) {}
+                await new Promise(r=>setTimeout(r,2000));
+              }
+              const {data,error}=result||{};
+              if(error||!data?.user||data.user.user_metadata?.age_16_plus_declared!==true) return;
+              for(let i=0;i<120;i++){
                 if(!document.body.classList.contains('gateway-active')&&path()==='/fitness-programmes')break;
                 await new Promise(r=>setTimeout(r,1000));
               }
@@ -224,7 +234,7 @@ jobs:
             xcrun simctl launch "$ID" com.ravnsouth.repbook
             FILE="$RUNNER_TEMP/ravn-ios-screenshots/$KIND.png"
             ok=false
-            for i in $(seq 1 12); do
+            for i in $(seq 1 36); do
               sleep 5
               xcrun simctl io "$ID" screenshot "$FILE"
               if "$RUNNER_TEMP/ravn-screen-check" "$FILE"; then ok=true; break; fi
