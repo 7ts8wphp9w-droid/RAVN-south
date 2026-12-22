@@ -62,12 +62,12 @@ async function verify(body:string,header:string,secret:string){
 function id(value:any){return typeof value==='string'?value:typeof value?.id==='string'?value.id:'';}
 let healthCache:{at:number,ok:boolean}|undefined;
 Deno.serve(async(req:Request)=>{
- const reply=(data:object,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
+ const reply=(data:object,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','Access-Control-Allow-Origin':'*'}});
  if(req.method==='GET'){
   if(!healthCache||Date.now()-healthCache.at>300000){
    try{const [secret,price]=await Promise.all([rpc('ravn_member_webhook_secret',{}),stripe('prices/'+priceIds.premium)]);
    healthCache={at:Date.now(),ok:typeof secret==='string'&&secret.startsWith('whsec_')&&price.id===priceIds.premium&&price.livemode===true&&price.active===true};}
-   catch{healthCache={at:Date.now(),ok:false};}
+   catch(e){console.warn('Ravnsouth billing readiness: '+(!key?'live Stripe credential is not configured':e instanceof Error&&/^Stripe [0-9]+$/.test(e.message)?e.message:'server configuration or network issue'));healthCache={at:Date.now(),ok:false};}
   }
   return reply({endpoint:'ravnsouth-member-webhook',billingReady:healthCache.ok},healthCache.ok?200:503);
  }

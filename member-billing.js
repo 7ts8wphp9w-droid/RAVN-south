@@ -13,6 +13,10 @@ const memberBilling=(()=>{
     const {data,error}=await community.client.functions.invoke('member-billing',{body:{action:'status'}});
     if(id!==epoch)return;
     if(error||!data)throw Error();
+    if(web&&data.ready&&!data.managed){
+      try{const readiness=await fetch('https://boalacuzelujpifbbptm.supabase.co/functions/v1/stripe-member-webhook',{cache:'no-store',signal:AbortSignal.timeout(10000)});data.checkoutReady=readiness.ok&&(await readiness.json()).billingReady===true}catch{data.checkoutReady=false}
+    }
+    if(id!==epoch)return;
     const changed=JSON.stringify(state)!==JSON.stringify(data);
     state=data;notice='';
     if(changed&&(!document.querySelector('#coachChat')||!document.querySelector('#coachInput')?.value))render();
@@ -21,12 +25,12 @@ const memberBilling=(()=>{
  }
  function panel(){
    const selected=monthlyPlans.find(([key])=>key===active());
-   return '<p role="status">'+esc(notice||(selected?selected[1].replace('&amp;','&')+' membership active.':state.managed?'Payment is not confirmed.':state.ready&&web?'Plans renew monthly until cancelled. Manage or cancel your subscription here.':web?(loading?'Checking membership availability…':'Unable to open subscriptions right now. Sign in and refresh your membership to try again.'):'Check your existing membership status.'))+'</p>'+
+   return '<p role="status">'+esc(notice||(selected?selected[1].replace('&amp;','&')+' membership active.':state.managed?'Payment is not confirmed.':state.ready&&state.checkoutReady&&web?'Plans renew monthly until cancelled. Manage or cancel your subscription here.':web?(loading?'Checking membership availability…':'Unable to open subscriptions right now. Sign in and refresh your membership to try again.'):'Check your existing membership status.'))+'</p>'+
    (web&&state.managed?'<button class="btn" data-member-payment="portal">Manage subscription</button> ':'')+
    '<button class="btn-soft" data-member-payment="status">Refresh membership</button>';
  }
  function buy(id,title,amount){
-   return web&&state.ready&&!state.managed?'<button class="btn" data-member-payment="checkout" data-plan="'+id+'">Subscribe · '+monthlyPrice(amount)+' / month</button>':'';
+   return web&&state.ready&&state.checkoutReady&&!state.managed?'<button class="btn" data-member-payment="checkout" data-plan="'+id+'">Subscribe · '+monthlyPrice(amount)+' / month</button>':'';
  }
  document.addEventListener('click',async e=>{
    const b=e.target.closest('[data-member-payment]');
