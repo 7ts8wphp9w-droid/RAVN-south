@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {hash,type VerifiedGoogle} from './verification.ts';
+import {reconcile,type Publisher} from './publisher.ts';
+const member='12345678-1234-1234-1234-123456789abc',token='valid-token',now=Date.now(),input={member,token,environment:'production' as const};
+const receipt:VerifiedGoogle={subscriptionState:'SUBSCRIPTION_STATE_ACTIVE',acknowledgementState:'ACKNOWLEDGEMENT_STATE_PENDING',externalAccountIdentifiers:{obfuscatedExternalAccountId:await hash(member)},startTime:new Date(now-86400000).toISOString(),lineItems:[{productId:'com.ravnsouth.jack.monthly',expiryTime:new Date(now+30*86400000).toISOString(),latestSuccessfulOrderId:'GPA.1234-5678-9012-34567',autoRenewingPlan:{},offerDetails:{basePlanId:'monthly'}}]};
+test('persist verified inactive receipt before acknowledgement, re-read and persist activation',async()=>{const actions:string[]=[];let acknowledged=false;const api:Publisher={get:async()=>{actions.push('get');return {...receipt,acknowledgementState:acknowledged?'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED':'ACKNOWLEDGEMENT_STATE_PENDING'}},acknowledge:async()=>{actions.push('ack');acknowledged=true}};const result=await reconcile(api,input,async row=>{actions.push(row.p_active?'active':'inactive');return true});assert.equal(result.active,true);assert.deepEqual(actions,['get','inactive','ack','get','active'])});
+test('storage conflict prevents acknowledgement',async()=>{let called=false;const api:Publisher={get:async()=>receipt,acknowledge:async()=>{called=true}};await assert.rejects(reconcile(api,input,async()=>false));assert.equal(called,false)});
+test('acknowledgement failure never grants access',async()=>{const states:boolean[]=[];const api:Publisher={get:async()=>receipt,acknowledge:async()=>{throw Error('failed')}};await assert.rejects(reconcile(api,input,async row=>{states.push(row.p_active);return true}));assert.deepEqual(states,[false])});
