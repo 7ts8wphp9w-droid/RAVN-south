@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { entitlement, bundle, products, type VerifiedApple } from '../apple-member-billing/verification.ts';
+const now=Date.UTC(2026,11,22), member='12345678-1234-1234-1234-123456789abc';
+const sample:VerifiedApple={bundleId:bundle,environment:'Production',productId:'com.ravnsouth.premium.monthly',originalTransactionId:'1000001',transactionId:'1000002',appAccountToken:member,purchaseDate:now-86400000,expiresDate:now+30*86400000,signedDate:now,type:'Auto-Renewable Subscription',inAppOwnershipType:'PURCHASED'};
+const expected={member,original:'1000001',environment:'Production' as const,status:1,observed:now};
+test('all five exact Apple products map to matching plans',()=>{for(const tier of ['jack','jill','both','programmes','premium']) assert.equal(entitlement({...sample,productId:`com.ravnsouth.${tier}.monthly`},expected).p_tier,tier);assert.equal(Object.keys(products).length,5)});
+test('active Apple status with correct binding grants verified period',()=>{const x=entitlement(sample,expected);assert.equal(x.p_active,true);assert.equal(x.p_environment,'production');assert.equal(x.p_member,member)});
+test('expired, retry, grace-period and revoked statuses deny',()=>{for(const status of [2,3,4,5])assert.equal(entitlement(sample,{...expected,status}).p_active,false)});
+test('expired transaction, revoked transaction and upgraded transaction deny',()=>{for(const changes of [{expiresDate:now-1},{revocationDate:now-1},{isUpgraded:true}]) assert.equal(entitlement({...sample,...changes},expected).p_active,false)});
+test('wrong member, bundle, original id, product, purchase type, ownership or environment fails closed',()=>{for(const changes of [{appAccountToken:'12345678-1234-1234-1234-123456789abd'},{appAccountToken:undefined},{bundleId:'com.other.app'},{originalTransactionId:'1000099'},{productId:'com.other.app'},{type:'Consumable'},{inAppOwnershipType:'FAMILY_SHARED'},{environment:'Sandbox'}])assert.throws(()=>entitlement({...sample,...changes},expected))});
+test('sandbox receipt remains segregated and cannot be read as production',()=>{const x=entitlement({...sample,environment:'Sandbox'},{...expected,environment:'Sandbox'});assert.equal(x.p_environment,'sandbox');assert.throws(()=>entitlement({...sample,environment:'Sandbox'},expected))});
+test('impossible timestamps or excessively long subscription are rejected',()=>{for(const changes of [{purchaseDate:now+3600000},{signedDate:now+3600000},{expiresDate:now+366*86400000},{expiresDate:NaN}])assert.throws(()=>entitlement({...sample,...changes},expected))});
