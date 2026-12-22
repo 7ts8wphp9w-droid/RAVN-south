@@ -1,0 +1,99 @@
+name: Ravnsouth iOS build 12 signed candidate (no review submission)
+on:
+  push:
+    branches: [ios/store-billing-build12]
+    paths: ['.github/workflows/ios-billing-signed-candidate.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ravnsouth-ios-billing-signed-candidate
+  cancel-in-progress: false
+jobs:
+  ios-only:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Prepare iOS only; ensure store purchases fail closed
+        working-directory: mobile
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install Pillow==13.0.0
+          npm ci
+          python stage-web.py
+          npx cap add ios --packagemanager SPM
+          python prepare-store-billing.py
+          node --check www/member-billing.js
+          node --check www/app.js
+          npx cap sync ios
+          test ! -d android
+          grep -F 'preflight["ready"]' ios/App/App/AppDelegate.swift
+          grep -F 'claimedTransactionId' ios/App/App/AppDelegate.swift
+          grep -F 'const web=false;' www/member-billing.js
+          cmp www/member-billing.js ios/App/App/public/member-billing.js
+      - name: Archive and export signed iOS app
+        working-directory: mobile
+        env:
+          CERTIFICATE: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          CERT_PATH="$RUNNER_TEMP/certificate.p12"
+          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          printf '%s' "$CERTIFICATE" | base64 -D > "$CERT_PATH"
+          printf '%s' "$PROFILE" | base64 -D > "$PROFILE_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$CERT_PATH" -P "$CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN"
+          security find-identity -v -p codesigning "$KEYCHAIN"
+          security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$RUNNER_TEMP/profile.plist")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' "$RUNNER_TEMP/profile.plist")
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          cp "$PROFILE_PATH" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$UUID.mobileprovision"
+          mkdir -p build
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$PWD/build/Ravnsouth.xcarchive" DEVELOPMENT_TEAM=2889S293KN CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" archive
+          export PROFILE_NAME
+          python3 -c 'import os,plistlib; plistlib.dump(dict(method="app-store-connect",teamID="2889S293KN",signingStyle="manual",signingCertificate="Apple Distribution",destination="export",provisioningProfiles={"com.ravnsouth.repbook":os.environ["PROFILE_NAME"]}),open("build/ExportOptions.plist","wb"))'
+          xcodebuild -exportArchive -archivePath "$PWD/build/Ravnsouth.xcarchive" -exportPath "$PWD/build/export" -exportOptionsPlist "$PWD/build/ExportOptions.plist"
+      - name: Check archive version and signature
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          APP="$PWD/build/Ravnsouth.xcarchive/Products/Applications/App.app"
+          test "$( /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")" = "com.ravnsouth.repbook"
+          test "$( /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")" = "1.0.2"
+          test "$( /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "12"
+          codesign --verify --deep --strict "$APP"
+      - name: Upload signed candidate to App Store Connect (do not select for review)
+        if: github.event_name == 'push' && github.sha == github.event.after
+        working-directory: mobile
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$ASC_KEY_ID" && test -n "$ASC_ISSUER_ID" && test -n "$ASC_KEY"
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          trap 'rm -f "$KEY_PATH"' EXIT
+          printf '%s\n' "$ASC_KEY" > "$KEY_PATH"
+          IPA=$(find build/export -maxdepth 1 -name '*.ipa' -print -quit)
+          test -n "$IPA"
+          xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
