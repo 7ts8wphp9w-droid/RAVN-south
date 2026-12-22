@@ -1,0 +1,98 @@
+name: Ravnsouth iOS configure UK subscription drafts
+on:
+  push:
+    branches: [ios/store-billing-build12]
+    paths: ['.github/workflows/ios-billing-catalogue-drafts.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ravnsouth-ios-billing-drafts
+  cancel-in-progress: false
+jobs:
+  prepare-drafts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install PyJWT cryptography
+      - name: Create missing subscription drafts with exact UK prices; never submit for review
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,time,urllib.request,urllib.parse,urllib.error,jwt,decimal
+          base='https://api.appstoreconnect.apple.com/v1'
+          now=int(time.time())
+          token=jwt.encode({'iss':os.environ['ASC_ISSUER_ID'],'iat':now,'exp':now+1000,'aud':'appstoreconnect-v1'},os.environ['ASC_KEY'],algorithm='ES256',headers={'kid':os.environ['ASC_KEY_ID']})
+          def req(path,params=None,data=None):
+              url=base+path+('?' + urllib.parse.urlencode(params) if params else '')
+              verb='POST' if data is not None else 'GET'
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method=verb,data=json.dumps(data).encode() if data is not None else None),timeout=45) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as e:
+                  try: errs=[{k:x.get(k) for k in ['code','title','detail'] if x.get(k)} for x in json.load(e).get('errors',[])]
+                  except Exception: errs=[]
+                  raise RuntimeError(f'Apple {verb} {path} HTTP {e.code} {errs}') from None
+          def rel(typ,id): return {'data':{'type':typ,'id':id}}
+          def one(items,label):
+              assert len(items)==1, f'Expected one {label}, got {len(items)}'
+              return items[0]
+          app=one(req('/apps',{'filter[bundleId]':'com.ravnsouth.repbook'})['data'],'Ravnsouth')
+          assert app['id']=='6849974393'
+          aid=app['id']
+          version=one(req('/apps/'+aid+'/appStoreVersions',{'filter[platform]':'IOS','filter[versionString]':'1.0.2'})['data'],'current review version')
+          before=version['attributes'].get('appVersionState',version['attributes'].get('appStoreState'))
+          print('Preserving iOS review state',before)
+          groups=req('/apps/'+aid+'/subscriptionGroups',{'limit':100})['data']
+          group=one([g for g in groups if g['id']=='22732062' and g['attributes'].get('referenceName')=='Ravnsouth Premium'],'existing group with Premium')
+          gid=group['id']
+          subs={}
+          for g in groups:
+              for s in req('/subscriptionGroups/'+g['id']+'/subscriptions',{'limit':200})['data']:
+                  pid=s['attributes']['productId']
+                  assert pid not in subs
+                  subs[pid]=(g['id'],s)
+          assert subs['com.ravnsouth.premium.monthly'][1]['id']=='6849991879'
+          plans=[
+            ('com.ravnsouth.premium.monthly','Ravnsouth Premium Monthly','Premium','AI coaching and training and nutrition programmes.','19.99',1),
+            ('com.ravnsouth.programmes.monthly','Ravnsouth Programmes Monthly','Training and Nutrition','Access to premium training and nutrition programmes.','9.99',2),
+            ('com.ravnsouth.both.monthly','Ravnsouth Both Coaches Monthly','Both Coaches','Access to Jack and Jill AI coaching.','7.99',3),
+            ('com.ravnsouth.jack.monthly','Ravnsouth Coach Jack Monthly','Coach Jack','Access to Coach Jack AI coaching.','4.99',4),
+            ('com.ravnsouth.jill.monthly','Ravnsouth Coach Jill Monthly','Coach Jill','Access to Coach Jill AI coaching.','4.99',4)]
+          for pid,ref,name,description,amount,level in plans:
+              if pid in subs:
+                  existing_group,s=subs[pid]
+                  assert existing_group==gid and s['attributes']['subscriptionPeriod']=='ONE_MONTH', 'Existing product not in expected group/period'
+                  print('Reusing',pid)
+              else:
+                  s=req('/subscriptions',data={'data':{'type':'subscriptions','attributes':{'name':ref,'productId':pid,'subscriptionPeriod':'ONE_MONTH','familySharable':False,'groupLevel':level,'reviewNote':'Monthly digital subscription. A signed-in member account is required. Purchase and restore will use StoreKit in the forthcoming billing build.','availableInAllTerritories':False},'relationships':{'group':rel('subscriptionGroups',gid)}}})['data']
+                  print('Created draft',pid,s['id'])
+              sid=s['id']
+              locs=req('/subscriptions/'+sid+'/subscriptionLocalizations',{'limit':100})['data']
+              if not any(l['attributes'].get('locale')=='en-GB' for l in locs):
+                  req('/subscriptionLocalizations',data={'data':{'type':'subscriptionLocalizations','attributes':{'name':name,'locale':'en-GB','description':description},'relationships':{'subscription':rel('subscriptions',sid)}}})
+                  print('Added en-GB localization',pid)
+              def uk_prices():
+                  resp=req('/subscriptions/'+sid+'/prices',{'filter[territory]':'GBR','include':'subscriptionPricePoint,territory','limit':200})
+                  points={p['id']:p['attributes']['customerPrice'] for p in resp.get('included',[]) if p['type']=='subscriptionPricePoints'}
+                  return [(points.get((p['relationships']['subscriptionPricePoint']['data'])['id']),p['attributes'].get('startDate')) for p in resp['data']]
+              current=uk_prices()
+              if current:
+                  assert any(decimal.Decimal(x[0])==decimal.Decimal(amount) for x in current if x[0] is not None), 'Existing price differs; not changing automatically'
+                  print('Existing UK price',pid,amount)
+              else:
+                  rsp=req('/subscriptions/'+sid+'/pricePoints',{'filter[territory]':'GBR','include':'territory','limit':200})
+                  points=[p for p in rsp['data'] if decimal.Decimal(p['attributes']['customerPrice'])==decimal.Decimal(amount)]
+                  point=one(points,'exact UK price '+amount)
+                  req('/subscriptionPrices',data={'data':{'type':'subscriptionPrices','attributes':{'preserveCurrentPrice':True},'relationships':{'subscription':rel('subscriptions',sid),'subscriptionPricePoint':rel('subscriptionPricePoints',point['id'])}}})
+                  assert any(decimal.Decimal(x[0])==decimal.Decimal(amount) for x in uk_prices() if x[0] is not None)
+                  print('Set and verified UK price',pid,amount)
+          status=req('/appStoreVersions/'+version['id'])['data']['attributes']
+          print('REVIEW STATE AFTER DRAFT PREPARATION',status.get('appVersionState',status.get('appStoreState')))
+          print('No review submission, existing price, app price, build or Android changes performed.')
+          PY
