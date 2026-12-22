@@ -1,0 +1,62 @@
+name: Ravnsouth Android build 12 billing integration preview
+on:
+  push:
+    branches: [android/play-billing-build12]
+    paths: ['mobile/**', '.github/workflows/android-billing-preview.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ravnsouth-android-billing-preview
+  cancel-in-progress: true
+jobs:
+  android-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Prepare Android only; ensure store purchases fail closed
+        working-directory: mobile
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install Pillow==13.0.0
+          npm ci
+          python stage-web.py
+          npx cap add android
+          python prepare-store-billing.py
+          node --check www/member-billing.js
+          node --check www/app.js
+          npx cap sync android
+          test ! -d ios
+          grep -F 'PURCHASES_ENABLED = false' android/app/src/main/java/com/ravnsouth/repbook/RavnStoreBillingPlugin.java
+          cmp www/member-billing.js android/app/src/main/assets/public/member-billing.js
+      - name: Compile test APK and unsigned release bundle
+        working-directory: mobile/android
+        run: |
+          export ANDROID_HOME="$RUNNER_TEMP/ravnsouth-android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/android-commandline.zip"
+          echo "5fdcc763663eefb86a5b8879697aa6088b041e70  $RUNNER_TEMP/android-commandline.zip" | sha1sum -c -
+          unzip -q "$RUNNER_TEMP/android-commandline.zip" -d "$RUNNER_TEMP/android-commandline"
+          mv "$RUNNER_TEMP/android-commandline/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          ./gradlew --no-daemon :app:assembleDebug :app:bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ravnsouth-android-build12-billing-preview-NOT-FOR-LAUNCH
+          path: |
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            mobile/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
