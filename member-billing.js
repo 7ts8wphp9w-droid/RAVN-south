@@ -21,7 +21,7 @@ const memberBilling=(()=>{
  }
  function panel(){
    const selected=monthlyPlans.find(([key])=>key===active());
-   return '<p role="status">'+esc(notice||(selected?selected[1].replace('&amp;','&')+' membership active.':state.managed?'Payment is not confirmed.':state.ready&&web?'Plans renew monthly until cancelled. Manage or cancel your subscription here.':'New subscriptions are currently unavailable.'))+'</p>'+
+   return '<p role="status">'+esc(notice||(selected?selected[1].replace('&amp;','&')+' membership active.':state.managed?'Payment is not confirmed.':state.ready&&web?'Plans renew monthly until cancelled. Manage or cancel your subscription here.':web?(loading?'Checking membership availability…':'Unable to open subscriptions right now. Sign in and refresh your membership to try again.'):'Check your existing membership status.'))+'</p>'+
    (web&&state.managed?'<button class="btn" data-member-payment="portal">Manage subscription</button> ':'')+
    '<button class="btn-soft" data-member-payment="status">Refresh membership</button>';
  }
