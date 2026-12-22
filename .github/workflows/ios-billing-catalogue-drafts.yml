@@ -51,6 +51,10 @@ jobs:
           groups=req('/apps/'+aid+'/subscriptionGroups',{'limit':100})['data']
           group=one([g for g in groups if g['id']=='22732062' and g['attributes'].get('referenceName')=='Ravnsouth Premium'],'existing group with Premium')
           gid=group['id']
+          group_locs=req('/subscriptionGroups/'+gid+'/subscriptionGroupLocalizations',{'limit':100})['data']
+          if not any(l['attributes'].get('locale')=='en-GB' for l in group_locs):
+              req('/subscriptionGroupLocalizations',data={'data':{'type':'subscriptionGroupLocalizations','attributes':{'name':'Ravnsouth Membership Plans','locale':'en-GB'},'relationships':{'subscriptionGroup':rel('subscriptionGroups',gid)}}})
+              print('Added group display name: Ravnsouth Membership Plans')
           subs={}
           for g in groups:
               for s in req('/subscriptionGroups/'+g['id']+'/subscriptions',{'limit':200})['data']:
