@@ -30,7 +30,8 @@ jobs:
               with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
           with urllib.request.urlopen(endpoint,timeout=30) as r: health=json.load(r)
           assert health['service']=='ravnsouth-apple-subscriptions'
-          app=request('/apps/6849974393')['data']
+          fields='?'+urllib.parse.urlencode({'fields[apps]':'bundleId,subscriptionStatusUrl,subscriptionStatusUrlVersion,subscriptionStatusUrlForSandbox,subscriptionStatusUrlVersionForSandbox'})
+          app=request('/apps/6849974393'+fields)['data']
           assert app['attributes']['bundleId']=='com.ravnsouth.repbook'
           attrs=app['attributes']
           updates={}
@@ -42,7 +43,9 @@ jobs:
                   updates[ver]='V2'
           if updates:
               request('/apps/6849974393',{'data':{'type':'apps','id':'6849974393','attributes':updates}},'PATCH')
-          current=request('/apps/6849974393')['data']['attributes']
+          current=request('/apps/6849974393'+fields)['data']['attributes']
+          print('Notification fields returned:',[k for k in current if k.startswith('subscriptionStatus')])
+          print('Production / sandbox endpoint matches:',current.get('subscriptionStatusUrl')==endpoint,current.get('subscriptionStatusUrlForSandbox')==endpoint)
           assert all(current.get(k)==endpoint for k in ['subscriptionStatusUrl','subscriptionStatusUrlForSandbox'])
           assert all(current.get(k)=='V2' for k in ['subscriptionStatusUrlVersion','subscriptionStatusUrlVersionForSandbox'])
           print('Apple production V2 notification URL: VERIFIED')
