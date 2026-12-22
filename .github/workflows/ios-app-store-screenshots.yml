@@ -204,6 +204,7 @@ jobs:
           guard (text.contains("fitness") || text.contains("training") || text.contains("programme")) && !text.contains("sign up free") && !text.contains("forgot password") && !text.contains("opening ravnsouth") else { exit(2) }
           print("Authenticated training screen text verified")
           SWIFT
+          swiftc "$RUNNER_TEMP/ravn-screen-check.swift" -o "$RUNNER_TEMP/ravn-screen-check"
           xcrun simctl list devices available -j > "$RUNNER_TEMP/ravn-devices.json"
           python - <<'PY' > "$RUNNER_TEMP/ravn-devices.tsv"
           import os,json,re
@@ -218,7 +219,7 @@ jobs:
             echo "Capturing $KIND on $NAME"
             xcrun simctl boot "$ID" || true
             xcrun simctl bootstatus "$ID" -b
-            xcrun simctl status_bar "$ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+            xcrun simctl status_bar "$ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || echo 'Status bar override not available; keeping simulator status bar'
             xcrun simctl install "$ID" "$APP"
             xcrun simctl launch "$ID" com.ravnsouth.repbook
             FILE="$RUNNER_TEMP/ravn-ios-screenshots/$KIND.png"
@@ -226,7 +227,7 @@ jobs:
             for i in $(seq 1 12); do
               sleep 5
               xcrun simctl io "$ID" screenshot "$FILE"
-              if swift "$RUNNER_TEMP/ravn-screen-check.swift" "$FILE"; then ok=true; break; fi
+              if "$RUNNER_TEMP/ravn-screen-check" "$FILE"; then ok=true; break; fi
             done
             if [ "$ok" != true ]; then rm -f "$FILE"; echo "Unable to verify authenticated training screen"; exit 1; fi
             python - "$FILE" "$KIND" <<'PY'
