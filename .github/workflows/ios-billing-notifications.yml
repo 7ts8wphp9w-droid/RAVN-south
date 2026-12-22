@@ -1,0 +1,52 @@
+name: Configure Ravnsouth Apple V2 subscription notifications
+on:
+  push:
+    branches: [ios/store-billing-build12]
+    paths: ['.github/workflows/ios-billing-notifications.yml']
+permissions:
+  contents: read
+jobs:
+  notifications:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install PyJWT cryptography
+      - name: Configure only empty notification settings and verify them
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os, json, time, urllib.request, urllib.parse, jwt
+          api='https://api.appstoreconnect.apple.com/v1'
+          endpoint='https://boalacuzelujpifbbptm.supabase.co/functions/v1/apple-member-billing'
+          token=jwt.encode({'iss':os.environ['ASC_ISSUER_ID'],'iat':int(time.time()),'exp':int(time.time())+600,'aud':'appstoreconnect-v1'},os.environ['ASC_KEY'],algorithm='ES256',headers={'kid':os.environ['ASC_KEY_ID']})
+          def request(path, body=None, method='GET'):
+              req=urllib.request.Request(api+path,method=method,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},data=json.dumps(body).encode() if body else None)
+              with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
+          with urllib.request.urlopen(endpoint,timeout=30) as r: health=json.load(r)
+          assert health['service']=='ravnsouth-apple-subscriptions'
+          app=request('/apps/6849974393')['data']
+          assert app['attributes']['bundleId']=='com.ravnsouth.repbook'
+          attrs=app['attributes']
+          updates={}
+          for name,ver in [('subscriptionStatusUrl','subscriptionStatusUrlVersion'),('subscriptionStatusUrlForSandbox','subscriptionStatusUrlVersionForSandbox')]:
+              existing=attrs.get(name)
+              if existing and existing!=endpoint: raise RuntimeError('Existing '+name+' refers to another endpoint; no change made')
+              if existing!=endpoint or attrs.get(ver)!='V2':
+                  updates[name]=endpoint
+                  updates[ver]='V2'
+          if updates:
+              request('/apps/6849974393',{'data':{'type':'apps','id':'6849974393','attributes':updates}},'PATCH')
+          current=request('/apps/6849974393')['data']['attributes']
+          assert all(current.get(k)==endpoint for k in ['subscriptionStatusUrl','subscriptionStatusUrlForSandbox'])
+          assert all(current.get(k)=='V2' for k in ['subscriptionStatusUrlVersion','subscriptionStatusUrlVersionForSandbox'])
+          print('Apple production V2 notification URL: VERIFIED')
+          print('Apple sandbox V2 notification URL: VERIFIED')
+          print('Verifier credentials configured:',health['configured'])
+          print('No app version, review submission, availability or price changed.')
+          PY
