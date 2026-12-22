@@ -1,0 +1,46 @@
+name: Ravnsouth iOS build 12 StoreKit integration preview
+on:
+  push:
+    branches: [ios/store-billing-build12]
+    paths: ['mobile/**', '.github/workflows/ios-storekit-preview.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ravnsouth-ios-storekit-preview
+  cancel-in-progress: true
+jobs:
+  ios-only:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Prepare iOS only; ensure store purchases fail closed
+        working-directory: mobile
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install Pillow==13.0.0
+          npm ci
+          python stage-web.py
+          npx cap add ios --packagemanager SPM
+          python prepare-store-billing.py
+          node --check www/member-billing.js
+          node --check www/app.js
+          npx cap sync ios
+          test ! -d android
+          grep -F 'purchasesEnabled = false' ios/App/App/AppDelegate.swift
+          cmp www/member-billing.js ios/App/App/public/member-billing.js
+      - name: Compile StoreKit simulator build only; do not upload to Apple
+        working-directory: mobile
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/build/simulator" CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ravnsouth-ios-build12-storekit-preview-NOT-FOR-LAUNCH
+          path: mobile/build/simulator/Build/Products/Debug-iphonesimulator/App.app
+          if-no-files-found: error
