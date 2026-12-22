@@ -70,7 +70,7 @@ jobs:
                   assert existing_group==gid and s['attributes']['subscriptionPeriod']=='ONE_MONTH', 'Existing product not in expected group/period'
                   print('Reusing',pid)
               else:
-                  s=req('/subscriptions',data={'data':{'type':'subscriptions','attributes':{'name':ref,'productId':pid,'subscriptionPeriod':'ONE_MONTH','familySharable':False,'groupLevel':level,'reviewNote':'Monthly digital subscription. A signed-in member account is required. Purchase and restore will use StoreKit in the forthcoming billing build.','availableInAllTerritories':False},'relationships':{'group':rel('subscriptionGroups',gid)}}})['data']
+                  s=req('/subscriptions',data={'data':{'type':'subscriptions','attributes':{'name':ref,'productId':pid,'subscriptionPeriod':'ONE_MONTH','familySharable':False,'groupLevel':level,'reviewNote':'Monthly digital subscription. A signed-in member account is required. Purchase and restore will use StoreKit in the forthcoming billing build.'},'relationships':{'group':rel('subscriptionGroups',gid)}}})['data']
                   print('Created draft',pid,s['id'])
               sid=s['id']
               locs=req('/subscriptions/'+sid+'/subscriptionLocalizations',{'limit':100})['data']
