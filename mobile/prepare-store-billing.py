@@ -37,16 +37,9 @@ for p in list((ios/'Splash.imageset').glob('*.png')):
     mark=logo.resize((max_width,height),Image.Resampling.LANCZOS)
     canvas.paste(mark,((w-mark.width)//2,(h-mark.height)//2)); canvas.save(p,optimize=True)
 
-# Native builds never open Stripe checkout. Catalogue pricing comes from the installed storefront.
-replace('www/member-billing.js',"const web=['https://ravnsouth.com','https://www.ravnsouth.com'].includes(location.origin);","const web=false;")
-p=www/'member-billing.js'
-js=p.read_text()
-js=js.replace("let state={},epoch=0,loading=false,notice='',busy=false;","let state={},epoch=0,loading=false,notice='',busy=false;\n let nativePrices={},catalogueChecked=false;\n async function nativeCatalogue(){if(catalogueChecked)return;catalogueChecked=true;try{const c=await window.Capacitor?.Plugins?.RavnStoreBilling?.catalogue();for(const p of c?.products||[]){const m=/^com\\.ravnsouth\\.(jack|jill|both|programmes|premium)\\.monthly$/.exec(p.id);if(m&&typeof p.localizedPrice==='string')nativePrices[m[1]]=p.localizedPrice;}if(path()==='/membership')render()}catch{catalogueChecked=false}}\n function displayPrice(plan){return nativePrices[plan]||'Store price unavailable'}")
-js=js.replace("if(loading||premiumSandbox.enabled())return;","if(loading||premiumSandbox.enabled())return;\n   if(path()==='/membership')void nativeCatalogue();")
-js=js.replace(":'Check your existing membership status.'",":'Store purchase activation is not yet available. You can refresh existing membership.'")
-js=js.replace("return {reset,refresh,coach,programmes,panel,buy};","return {reset,refresh,coach,programmes,panel,buy,displayPrice};")
-assert 'function displayPrice(plan)' in js and 'const web=false;' in js
-p.write_text(js)
+# Native billing has no Stripe checkout or unverified entitlement grants.
+(www/'member-billing.js').write_bytes((base/'store-billing/member-billing.js').read_bytes())
+assert 'const web=false;' in (www/'member-billing.js').read_text()
 replace('www/app.js','${monthlyPrice(amount)}</b> / month','${esc(memberBilling.displayPrice(id))}</b> / month')
 replace('www/app.js','Save £1.99 a month compared with two individual plans.','Choose both coaches in one plan.')
 replace('www/app.js','Prices are monthly in GBP. You won’t be charged for using the demos.','Store prices are displayed in your local currency when available. Demos do not require payment.')
