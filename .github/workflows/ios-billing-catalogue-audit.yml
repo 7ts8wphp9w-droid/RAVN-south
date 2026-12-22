@@ -43,7 +43,7 @@ jobs:
               av=v['attributes']
               selected=get('/appStoreVersions/'+v['id']+'/relationships/build').get('data')
               build=get('/builds/'+selected['id']).get('data',{}).get('attributes',{}) if selected else {}
-              print('VERSION',av.get('versionString'),av.get('appVersionState',av.get('appStoreState')),'BUILD',build.get('version'),'PROCESSING',build.get('processingState'))
+              print('VERSION',av.get('versionString'),av.get('appVersionState',av.get('appStoreState')),'BUILD',build.get('version'),'PROCESSING',build.get('processingState'),'RELEASE TYPE',av.get('releaseType'))
           for sub in get('/apps/'+aid+'/reviewSubmissions',{'limit':100}).get('data',[]):
               print('REVIEW SUBMISSION',sub['attributes'].get('state'),sub['attributes'].get('platform'))
           ps=get('/apps/'+aid+'/appPriceSchedule',{'include':'baseTerritory'}).get('data')
@@ -58,6 +58,7 @@ jobs:
           print('SUBSCRIPTION GROUP COUNT',len(groups))
           for g in groups:
               print('GROUP',g['id'],g['attributes'].get('referenceName'))
+              print('GROUP LOCALIZATIONS',[(l['attributes'].get('locale'),l['attributes'].get('name')) for l in get('/subscriptionGroups/'+g['id']+'/subscriptionGroupLocalizations',{'limit':100}).get('data',[])])
               subs=get('/subscriptionGroups/'+g['id']+'/subscriptions',{'limit':200}).get('data',[])
               for s in subs:
                   a=s['attributes']
