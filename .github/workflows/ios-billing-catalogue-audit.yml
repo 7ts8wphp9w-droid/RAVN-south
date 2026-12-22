@@ -1,0 +1,71 @@
+name: Ravnsouth iOS billing catalogue read-only audit
+on:
+  push:
+    branches: [ios/store-billing-build12]
+    paths: ['.github/workflows/ios-billing-catalogue-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install PyJWT cryptography
+      - name: Read only Apple app, review and UK pricing
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os, json, time, urllib.request, urllib.parse, urllib.error, jwt
+          base='https://api.appstoreconnect.apple.com/v1'
+          now=int(time.time())
+          token=jwt.encode({'iss':os.environ['ASC_ISSUER_ID'],'iat':now,'exp':now+1000,'aud':'appstoreconnect-v1'},os.environ['ASC_KEY'],algorithm='ES256',headers={'kid':os.environ['ASC_KEY_ID']})
+          def get(path, params=None):
+              url=base+path+('?' + urllib.parse.urlencode(params) if params else '')
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,headers={'Authorization':'Bearer '+token,'Accept':'application/json'},method='GET'),timeout=45) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as e:
+                  try: codes=[x.get('code','unknown') for x in json.load(e).get('errors',[])]
+                  except Exception: codes=[]
+                  print('READ ERROR', path, e.code, codes)
+                  return {}
+          a=get('/apps',{'filter[bundleId]':'com.ravnsouth.repbook'}).get('data',[])
+          assert len(a)==1 and a[0]['id']=='6849974393'
+          aid=a[0]['id']
+          versions=get('/apps/'+aid+'/appStoreVersions',{'filter[platform]':'IOS','limit':100}).get('data',[])
+          for v in versions:
+              av=v['attributes']
+              selected=get('/appStoreVersions/'+v['id']+'/relationships/build').get('data')
+              build=get('/builds/'+selected['id']).get('data',{}).get('attributes',{}) if selected else {}
+              print('VERSION',av.get('versionString'),av.get('appVersionState',av.get('appStoreState')),'BUILD',build.get('version'),'PROCESSING',build.get('processingState'))
+          for sub in get('/apps/'+aid+'/reviewSubmissions',{'limit':100}).get('data',[]):
+              print('REVIEW SUBMISSION',sub['attributes'].get('state'),sub['attributes'].get('platform'))
+          ps=get('/apps/'+aid+'/appPriceSchedule',{'include':'baseTerritory'}).get('data')
+          if ps:
+              for source in ['manualPrices','automaticPrices']:
+                  rsp=get('/appPriceSchedules/'+ps['id']+'/'+source,{'filter[territory]':'GBR','include':'appPricePoint,territory','limit':200})
+                  points={i['id']:i['attributes'].get('customerPrice') for i in rsp.get('included',[]) if i['type']=='appPricePoints'}
+                  for p in rsp.get('data',[]):
+                      pp=(p.get('relationships',{}).get('appPricePoint',{}).get('data') or {}).get('id')
+                      print('UK APP PRICE',source,points.get(pp),p['attributes'].get('startDate'),p['attributes'].get('endDate'))
+          groups=get('/apps/'+aid+'/subscriptionGroups',{'limit':100}).get('data',[])
+          print('SUBSCRIPTION GROUP COUNT',len(groups))
+          for g in groups:
+              print('GROUP',g['id'],g['attributes'].get('referenceName'))
+              subs=get('/subscriptionGroups/'+g['id']+'/subscriptions',{'limit':200}).get('data',[])
+              for s in subs:
+                  a=s['attributes']
+                  print('SUBSCRIPTION',s['id'],a.get('productId'),a.get('name'),a.get('state'),a.get('subscriptionPeriod'),a.get('groupLevel'))
+                  rsp=get('/subscriptions/'+s['id']+'/prices',{'filter[territory]':'GBR','include':'subscriptionPricePoint,territory','limit':200})
+                  points={p['id']:p['attributes'].get('customerPrice') for p in rsp.get('included',[]) if p['type']=='subscriptionPricePoints'}
+                  for price in rsp.get('data',[]):
+                      point=(price.get('relationships',{}).get('subscriptionPricePoint',{}).get('data') or {}).get('id')
+                      print('UK SUBSCRIPTION PRICE',a.get('productId'),points.get(point),price['attributes'].get('startDate'))
+          print('READ ONLY: no store submission, price, product or build changed')
+          PY
