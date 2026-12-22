@@ -1,0 +1,99 @@
+name: Ravnsouth iOS 1.0.2 build 11 read-only Apple status audit
+on:
+  push:
+    branches: [ios/app-store-1.0.2-build11]
+    paths: ['.github/workflows/ios-app-store-status.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios-store-status:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install PyJWT cryptography
+      - name: Read back the exact iOS listing, selected build, privacy, screenshot and review status
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os,json,time,urllib.request,urllib.parse,urllib.error,jwt
+          base='https://api.appstoreconnect.apple.com/v1'
+          now=int(time.time())
+          token=jwt.encode({'iss':os.environ['ASC_ISSUER_ID'],'iat':now,'exp':now+1000,'aud':'appstoreconnect-v1'},os.environ['ASC_KEY'],algorithm='ES256',headers={'kid':os.environ['ASC_KEY_ID']})
+          def req(path, params=None, method='GET', data=None):
+              url=base+path+('?' + urllib.parse.urlencode(params) if params else '')
+              headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'}
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,data=json.dumps(data).encode() if data is not None else None,headers=headers,method=method),timeout=45) as r:
+                      return json.load(r) if r.status!=204 else None
+              except urllib.error.HTTPError as e:
+                  try: codes=[x.get('code','unknown') for x in json.load(e).get('errors',[])]
+                  except Exception: codes=[]
+                  raise RuntimeError(f'Apple API {method} {path}: HTTP {e.code} {codes}') from None
+          def one(items,label):
+              if len(items)!=1: raise RuntimeError(f'Expected one {label}; found {len(items)}')
+              return items[0]
+          policy='https://ravnsouth.com/privacy-policy.html'
+          app=one(req('/apps',{'filter[bundleId]':'com.ravnsouth.repbook'})['data'],'Ravnsouth bundle ID')
+          aid=app['id']; assert aid=='6849974393'
+          v=one(req('/apps/'+aid+'/appStoreVersions',{'filter[platform]':'IOS','filter[versionString]':'1.0.2'})['data'],'iOS 1.0.2')
+          vid=v['id']
+          def state(o): return o['attributes'].get('appVersionState',o['attributes'].get('appStoreState'))
+          print('APPLE READ-BACK UTC:',time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime()),flush=True)
+          print('EXACT IOS VERSION',v['attributes']['versionString'],'STATE',state(v),flush=True)
+          selected=req('/appStoreVersions/'+vid+'/relationships/build').get('data')
+          if selected:
+              b=req('/builds/'+selected['id'])['data']
+              print('SELECTED BUILD',b['attributes']['version'],'PROCESSING',b['attributes'].get('processingState'),'EXPIRED',b['attributes'].get('expired'))
+          else: print('NO SELECTED BUILD')
+          try:
+              with urllib.request.urlopen(policy,timeout=30) as r:
+                  text=r.read().decode()
+                  print('PUBLIC POLICY HTTP',r.status,'MATCHES EXPECTED POLICY',r.url==policy and 'RAVNSOUTH LTD' in text and 'Retention and deletion' in text)
+          except Exception as e: print('PUBLIC POLICY CHECK FAILED',type(e).__name__)
+          for info in req('/apps/'+aid+'/appInfos')['data']:
+              for loc in req('/appInfos/'+info['id']+'/appInfoLocalizations')['data']:
+                  print('APPLE PRIVACY URL',loc['attributes']['locale'],loc['attributes'].get('privacyPolicyUrl'),'APP INFO STATE',state(info))
+          for loc in req('/appStoreVersions/'+vid+'/appStoreVersionLocalizations')['data']:
+              lid=loc['id']
+              print('SCREENSHOT LOCALE',loc['attributes']['locale'])
+              try:
+                  sets=req('/appStoreVersionLocalizations/'+lid+'/appScreenshotSets')['data']
+                  print('LEGACY SCREENSHOT SET COUNT',len(sets))
+                  for s in sets:
+                      shots=req('/appScreenshotSets/'+s['id']+'/appScreenshots')['data']
+                      print('SCREENSHOT SET',s['attributes']['screenshotDisplayType'],'COUNT',len(shots))
+                      for shot in shots:
+                          a=shot['attributes']; im=a.get('imageAsset') or {}
+                          print('SCREENSHOT',a.get('fileName'),'STATE',(a.get('assetDeliveryState') or {}).get('state'),'DIMENSIONS',im.get('width'),im.get('height'))
+              except RuntimeError as e: print('LEGACY SCREENSHOT READ UNAVAILABLE',str(e))
+              try:
+                  placements=req('/appStoreVersionLocalizations/'+lid+'/placements')['data']
+                  print('MODERN PLACEMENT COUNT',len(placements))
+                  for p in placements:
+                      a=p['attributes']
+                      if a.get('placementType')!='APP_SCREENSHOT': continue
+                      image=(p.get('relationships',{}).get('image') or {}).get('data')
+                      ia={}
+                      if image: ia=req('/appAssetLibraryImages/'+image['id'])['data']['attributes']
+                      im=ia.get('imageAsset') or {}
+                      print('SCREENSHOT PLACEMENT',a.get('placementGroup'),'STATE',a.get('state'),'IMAGE',ia.get('fileName'),'IMAGE STATE',ia.get('state'),'DIMENSIONS',im.get('width'),im.get('height'))
+              except RuntimeError as e: print('MODERN SCREENSHOT READ UNAVAILABLE',str(e))
+          try:
+              found=0
+              for sub in req('/apps/'+aid+'/reviewSubmissions')['data']:
+                  items=req('/reviewSubmissions/'+sub['id']+'/items')['data']
+                  if any((it.get('relationships',{}).get('appStoreVersion',{}).get('data') or {}).get('id')==vid for it in items):
+                      found+=1
+                      print('EXACT VERSION REVIEW SUBMISSION STATE',sub['attributes'].get('state'),'ITEM COUNT',len(items))
+              print('EXACT VERSION REVIEW SUBMISSION COUNT',found)
+          except RuntimeError as e: print('REVIEW SUBMISSION READ UNAVAILABLE',str(e))
+          print('READ ONLY: no changes to App Store Connect made')
+          PY
