@@ -3,6 +3,12 @@ on:
   push:
     branches: [mobile/1.0.2-build11]
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        type: choice
+        options: [ios, android]
+        default: ios
 permissions:
   contents: read
 concurrency:
@@ -10,6 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   android:
+    if: github.event_name == 'workflow_dispatch' && inputs.platform == 'android'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -62,6 +69,7 @@ jobs:
             mobile/branding/play-store-icon-512.png
           if-no-files-found: error
   ios:
+    if: github.event_name == 'push' || inputs.platform == 'ios'
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -99,7 +107,7 @@ jobs:
           printf '%s\n' "$ASC_KEY" > "$KEY_PATH"
           trap 'rm -f "$KEY_PATH"' EXIT
           openssl pkey -in "$KEY_PATH" -noout
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$PWD/build/Ravnsouth.xcarchive" DEVELOPMENT_TEAM=2889S293KN CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" archive
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$PWD/build/Ravnsouth.xcarchive" DEVELOPMENT_TEAM=2889S293KN CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY='Apple Distribution' -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" archive
           python3 -c 'import plistlib; plistlib.dump(dict(method="app-store-connect",teamID="2889S293KN",signingStyle="automatic",destination="export"),open("build/ExportOptions.plist","wb"))'
           xcodebuild -exportArchive -archivePath "$PWD/build/Ravnsouth.xcarchive" -exportPath "$PWD/build/export" -exportOptionsPlist "$PWD/build/ExportOptions.plist" -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
       - name: Save signed IPA
