@@ -8,6 +8,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.android.billingclient.api.*;
 import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 @CapacitorPlugin(name = "RavnStoreBilling")
 public class RavnStoreBillingPlugin extends Plugin {
@@ -75,6 +77,17 @@ public class RavnStoreBillingPlugin extends Plugin {
         }));
     }
 
+    // Bind the Play order to the Ravnsouth member without disclosing a raw account ID.
+    private String obfuscatedAccount(String account) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(account.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
+            StringBuilder result = new StringBuilder(64);
+            for (byte part : digest) result.append(String.format(Locale.ROOT, "%02x", part & 0xff));
+            return result.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Account binding unavailable");
+        }
+    }
     @PluginMethod public void purchase(PluginCall call) {
         if (!PURCHASES_ENABLED) { call.reject("Server verification is not enabled"); return; }
         String id = call.getString("productId"), account = call.getString("accountId");
@@ -86,7 +99,7 @@ public class RavnStoreBillingPlugin extends Plugin {
             ProductDetails.SubscriptionOfferDetails offer = ordinaryMonthly(p);
             if (offer == null) { call.reject("Monthly plan unavailable"); return; }
             BillingFlowParams.ProductDetailsParams item = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(p).setOfferToken(offer.getOfferToken()).build();
-            BillingFlowParams params = BillingFlowParams.newBuilder().setProductDetailsParamsList(Collections.singletonList(item)).setObfuscatedAccountId(account).build();
+            BillingFlowParams params = BillingFlowParams.newBuilder().setProductDetailsParamsList(Collections.singletonList(item)).setObfuscatedAccountId(obfuscatedAccount(account)).build();
             getActivity().runOnUiThread(() -> {
                 if (pendingPurchase != null) { call.reject("Purchase already pending"); return; }
                 pendingPurchase = call;
