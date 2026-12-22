@@ -1,0 +1,43 @@
+name: Test Ravnsouth Apple receipt verification backend
+on:
+  push:
+    branches: [ios/store-billing-build12]
+    paths: ['native-billing/backend/**','.github/workflows/ios-billing-backend-test.yml']
+permissions:
+  contents: read
+jobs:
+  backend-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: ravn_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: 'v2.x'
+      - name: Verify Apple certificate fingerprint and endpoint
+        run: |
+          curl --fail --max-time 30 https://www.apple.com/certificateauthority/AppleRootCA-G3.cer -o "$RUNNER_TEMP/apple-root.cer"
+          echo "63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179  $RUNNER_TEMP/apple-root.cer" | sha256sum --check
+      - name: Typecheck signed receipt verifier
+        run: deno check native-billing/backend/apple-member-billing/index.ts
+      - name: Run provider validation unit tests
+        run: node --test native-billing/backend/tests/apple-verification.test.ts
+      - name: Run database security integration tests with disposable accounts
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U postgres -d ravn_test -f native-billing/backend/tests/native-store-database.sql
