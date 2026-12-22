@@ -21,12 +21,12 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import os,time,json,urllib.request
-          url='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/51076117893'
+          url='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/51110567592'
           prev=None
           for _ in range(100):
               with urllib.request.urlopen(urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'}),timeout=30) as response:
                   run=json.load(response)
-              assert run['head_sha']=='7391a046c6b2f4fa960f2e6521ac0cb8e26219bd'
+              assert run['head_sha']=='345adf5d658010da91c5097eed2662914ec15c78'
               assert run['head_branch']=='ios/app-store-1.0.2-build11'
               state=run['status']
               if state!=prev: print('iOS screenshot workflow status:',state,flush=True); prev=state
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ravnsouth-1.0.2-build11-ios-app-store-screenshots
-          run-id: 51076117893
+          run-id: 51110567592
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/verified-ios-store-shots
       - uses: actions/setup-python@v5
