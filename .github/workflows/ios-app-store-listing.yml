@@ -54,9 +54,17 @@ jobs:
           vid=v['id']; state=v['attributes'].get('appVersionState',v['attributes'].get('appStoreState'))
           if state not in ['PREPARE_FOR_SUBMISSION','READY_FOR_REVIEW','METADATA_REJECTED','REJECTED','DEVELOPER_REJECTED']:
               raise RuntimeError('iOS version is not in editable submission state: '+str(state))
-          pre=req('/apps/'+aid+'/preReleaseVersions',{'filter[version]':'1.0.2','filter[platform]':'IOS'})['data']
-          pre=one(pre,'1.0.2 iOS prerelease version')
-          build=one(req('/builds',{'filter[app]':aid,'filter[preReleaseVersion]':pre['id'],'filter[version]':'11','filter[expired]':'false','filter[processingState]':'VALID'})['data'],'valid iOS build 11')
+          builds=req('/builds',{'filter[app]':aid,'filter[version]':'11','include':'preReleaseVersion','limit':200})
+          releases={p['id']:p['attributes'] for p in builds.get('included',[]) if p['type']=='preReleaseVersions'}
+          matches=[]
+          for candidate in builds['data']:
+              attrs=candidate['attributes']
+              rel=candidate.get('relationships',{}).get('preReleaseVersion',{}).get('data')
+              version=releases.get(rel['id'],{}) if rel else {}
+              if version.get('version')=='1.0.2' and version.get('platform')=='IOS':
+                  print('Matching build state:',attrs.get('processingState'),'expired:',attrs.get('expired'))
+                  if attrs.get('processingState')=='VALID' and not attrs.get('expired'): matches.append(candidate)
+          build=one(matches,'valid iOS build 11')
           bid=build['id']
           selected=req('/appStoreVersions/'+vid+'/relationships/build').get('data')
           if not selected or selected['id']!=bid:
