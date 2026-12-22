@@ -2,7 +2,7 @@
 import subprocess, pathlib, re, shutil
 base=pathlib.Path(__file__).resolve().parent
 repo=base.parent
-release="11333db3574a0e5f661f0e84e1e7bb1edf95cb6b"
+release="dcd8ec02fc3b6f8bd7c2f795e7e9e381ef41c6c2"
 web=base/'www'
 if web.exists(): shutil.rmtree(web)
 web.mkdir()
