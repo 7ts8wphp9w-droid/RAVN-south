@@ -1,0 +1,70 @@
+name: Ravnsouth Android build 12 Play billing safety candidate
+on:
+  push:
+    branches: [android/play-billing-build12]
+    paths: ['mobile/**','native-billing/google-play-server/**','.github/workflows/android-play-billing-candidate.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ravnsouth-android-play-candidate
+  cancel-in-progress: true
+jobs:
+  android-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Test purchase binding and safe acknowledgement
+        run: node --test native-billing/google-play-server/*.test.ts
+      - name: Prepare Android only
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install Pillow==13.0.0
+          npm ci
+          python stage-web.py
+          npx cap add android
+          python prepare-store-billing.py
+          node --check www/member-billing.js
+          node --check www/app.js
+          npx cap sync android
+          test ! -d ios
+          grep -F 'PURCHASES_ENABLED = false' android/app/src/main/java/com/ravnsouth/repbook/RavnStoreBillingPlugin.java
+          grep -F 'const web=false;' www/member-billing.js
+      - name: Compile separate Android test APK and unsigned AAB
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="$RUNNER_TEMP/ravnsouth-android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/android-commandline.zip"
+          echo "5fdcc763663eefb86a5b8879697aa6088b041e70  $RUNNER_TEMP/android-commandline.zip" | sha1sum -c -
+          unzip -q "$RUNNER_TEMP/android-commandline.zip" -d "$RUNNER_TEMP/android-commandline"
+          mv "$RUNNER_TEMP/android-commandline/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          ./gradlew --no-daemon :app:assembleDebug :app:bundleRelease
+      - name: Save Android candidate (not for launch)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravnsouth-Android-build12-Play-billing-preview-NOT-FOR-LAUNCH
+          path: |
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            mobile/android/app/build/outputs/bundle/release/app-release.aab
+            mobile/branding/play-store-icon-512.png
+          if-no-files-found: error
