@@ -33,7 +33,9 @@ jobs:
           node --check www/app.js
           npx cap sync ios
           test ! -d android
-          grep -F 'purchasesEnabled = false' ios/App/App/AppDelegate.swift
+          grep -F 'preflight["ready"]' ios/App/App/AppDelegate.swift
+          grep -F 'claimedTransactionId' ios/App/App/AppDelegate.swift
+          grep -F 'const web=false;' www/member-billing.js
           cmp www/member-billing.js ios/App/App/public/member-billing.js
       - name: Compile StoreKit simulator build only; do not upload to Apple
         working-directory: mobile
