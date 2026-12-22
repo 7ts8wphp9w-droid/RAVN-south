@@ -1,6 +1,6 @@
 import { AppStoreServerAPIClient, Environment, SignedDataVerifier } from 'npm:@apple/app-store-server-library@4.0.0';
 import { Buffer } from 'node:buffer';
-import { appleId, bundle, entitlement, uuid } from './verification.ts';
+import { appleId, bundle, entitlement, products, uuid } from './verification.ts';
 const env=(key:string)=>Deno.env.get(key)?.trim()||'';
 const db=env('SUPABASE_URL'), service=env('SUPABASE_SERVICE_ROLE_KEY'), anon=env('SUPABASE_ANON_KEY');
 const appleKey=env('APPLE_IAP_PRIVATE_KEY'), issuer=env('APPLE_IAP_ISSUER_ID'), keyId=env('APPLE_IAP_KEY_ID');
@@ -97,6 +97,20 @@ Deno.serve(async req=>{
     }
     const uid=await memberFrom(req);if(!uid)return reply({},401);
     const e=body.environment==='sandbox'?'sandbox':'production';
+    if(body.action==='preflight'){
+      if(!enabled(e))return reply({ready:false});
+      if(typeof body.productId!=='string'||!Object.hasOwn(products,body.productId))return reply({},400);
+      const current=await existing(uid,e);
+      if(current.managed)return reply({ready:false,issue:'already_subscribed'});
+      if(e==='production'){
+        // Until cross-platform switching is verified, prevent duplicate provider billing
+        // for any existing Stripe customer or active native subscriber.
+        const stripeMember=await rpc('ravn_billing_member',{uid});
+        const native=await rpc('ravn_native_store_access',{p_member:uid});
+        if(stripeMember.customer||stripeMember.test_until>Date.now()/1000||native.provider)return reply({ready:false,issue:'existing_membership'});
+      }
+      return reply({ready:true,member:uid});
+    }
     if(body.action==='status'){
       if(!enabled(e))return reply({ready:false,managed:false});
       return reply(await existing(uid,e));
@@ -105,6 +119,6 @@ Deno.serve(async req=>{
     const tx=await (await verifier(e)).verifyAndDecodeTransaction(body.transactionJWS);
     if(!tx.originalTransactionId||tx.appAccountToken?.toLowerCase()!==uid.toLowerCase())return reply({issue:'account_mismatch'},403);
     const result=await reconcile(uid,tx.originalTransactionId,e);
-    return reply({verified:true,...result,environment:e});
+    return reply({verified:true,...result,claimedTransactionId:tx.transactionId,environment:e});
   }catch{return reply({issue:'unavailable'},503)}
 });
