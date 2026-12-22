@@ -1,0 +1,41 @@
+--- member-billing/index.ts
++++ member-billing/index.ts
+@@ -45,0 +46,17 @@
++// Native provider state never trusts a client tier or locally decoded receipt.
++// This integration remains disabled until provider sandbox and unified-gate testing pass.
++async function nativeMembership(uid:string,token:string){
++ if(env('RAVN_NATIVE_MEMBER_ACCESS_READY')!=='true')return {};
++ let known=await rpc('ravn_native_store_access',{p_member:uid});
++ if(known.fresh===true)return known;
++ const apple=await rpc('ravn_native_store_refs',{p_member:uid,p_provider:'apple',p_environment:'production'});
++ // Google will use a separate verifier when its own catalogue and credentials are ready.
++ if(Array.isArray(apple)&&apple.length){
++   try{
++     const refresh=await fetch(db+'/functions/v1/apple-member-billing',{method:'POST',headers:{Authorization:token,apikey:env('SUPABASE_ANON_KEY'),'Content-Type':'application/json'},body:JSON.stringify({action:'status',environment:'production'}),signal:AbortSignal.timeout(30000)});
++     if(!refresh.ok||!(await refresh.json()).ready)throw Error('Native status unavailable');
++     known=await rpc('ravn_native_store_access',{p_member:uid});
++   }catch{return {...known,fresh:false,unavailable:true}}
++ }
++ return known;
++}
+@@ -88,0 +106,15 @@
++    // Never charge a second provider while a verified or uncertain native membership exists.
++    const native=await nativeMembership(uid,token);
++    if(native.provider||native.unavailable){
++      if(action==='checkout')return reply({issue:'store_managed'},409);
++      if(action==='portal'&&native.provider)return reply({issue:'store_managed',provider:native.provider},409);
++      if(action==='status'&&!customer)return reply({ready:!!(enabled&&apiKey),managed:true,provider:native.provider||'apple',tier:native.fresh===true?native.tier:'',ends:native.fresh===true?native.ends:0});
++      if(action==='ask'&&native.fresh===true&&[coach,'both','premium'].includes(native.tier)){
++        if(!enabled||!apiKey)return reply({issue:'disabled'});
++        const ask=prepare(body);
++        if(!ask)return reply({issue:'denied'});
++        const result=await rpc('ravn_native_paid_coach',{p_member:uid,p_coach:coach});
++        if(result==='ok')return reply(await ask(apiKey));
++        if(!customer||result!=='denied')return reply({issue:result});
++      }
++    }
+@@ -108 +140 @@
+-    if(action==='status')return reply({ready,managed,tier,ends:sub?.current_period_end});
++    if(action==='status'){if(!sub&&native.provider)return reply({ready:!!(enabled&&apiKey),managed:true,provider:native.provider,tier:native.fresh===true?native.tier:'',ends:native.fresh===true?native.ends:0});return reply({ready,managed,tier,ends:sub?.current_period_end});}
+@@ -112,0 +145 @@
++      if(env('RAVN_NATIVE_MEMBER_ACCESS_READY')==='true')await rpc('ravn_native_release_inactive_period',{p_member:uid});
