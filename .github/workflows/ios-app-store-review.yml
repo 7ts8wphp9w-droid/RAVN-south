@@ -1,0 +1,289 @@
+name: Ravnsouth iOS 1.0.2 build 11 screenshot upload and Apple review
+on:
+  push:
+    branches: [ios/app-store-1.0.2-build11]
+    paths: ['.github/workflows/ios-app-store-review.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ravnsouth-ios-review-build11
+  cancel-in-progress: false
+jobs:
+  ios-only-upload-and-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - name: Wait for the exact iOS simulator screenshot workflow and require its success
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,time,json,urllib.request
+          url='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/51073356978'
+          prev=None
+          for _ in range(100):
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'}),timeout=30) as response:
+                  run=json.load(response)
+              assert run['head_sha']=='8b2b020d0fb413337d2d2d99cea92b3b68970017'
+              assert run['head_branch']=='ios/app-store-1.0.2-build11'
+              state=run['status']
+              if state!=prev: print('iOS screenshot workflow status:',state,flush=True); prev=state
+              if state=='completed':
+                  if run['conclusion']!='success': raise RuntimeError('Capture failed; no screenshots uploaded or review submitted.')
+                  break
+              time.sleep(30)
+          else: raise RuntimeError('Timed out waiting for iOS screenshots; no Apple mutations.')
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: ravnsouth-1.0.2-build11-ios-app-store-screenshots
+          run-id: 51073356978
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/verified-ios-store-shots
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install PyJWT cryptography Pillow
+      - name: Upload validated native screenshots and submit the authorised iOS version
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os,json,time,urllib.request,urllib.parse,urllib.error,hashlib,pathlib,jwt
+          from PIL import Image
+          base='https://api.appstoreconnect.apple.com/v1'
+          now=int(time.time())
+          token=jwt.encode({'iss':os.environ['ASC_ISSUER_ID'],'iat':now,'exp':now+1100,'aud':'appstoreconnect-v1'},os.environ['ASC_KEY'],algorithm='ES256',headers={'kid':os.environ['ASC_KEY_ID']})
+          class ASCError(RuntimeError):
+              def __init__(self,path,method,status,codes): self.status=status;super().__init__(f'Apple {method} {path}: HTTP {status} {codes}')
+          def req(path,params=None,method='GET',data=None):
+              url=base+path+('?' + urllib.parse.urlencode(params) if params else '')
+              headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'}
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,data=json.dumps(data).encode() if data is not None else None,headers=headers,method=method),timeout=50) as r:
+                      return json.load(r) if r.status!=204 else None
+              except urllib.error.HTTPError as e:
+                  try: codes=[x.get('code','unknown') for x in json.load(e).get('errors',[])]
+                  except Exception: codes=[]
+                  raise ASCError(path,method,e.code,codes) from None
+          def one(items,label):
+              if len(items)!=1: raise RuntimeError(f'Expected exactly one {label}; found {len(items)}')
+              return items[0]
+          def rel(kind,id): return {'data':{'type':kind,'id':id}}
+          def state(obj): return obj['attributes'].get('appVersionState',obj['attributes'].get('appStoreState'))
+          policy='https://ravnsouth.com/privacy-policy.html'
+          with urllib.request.urlopen(policy,timeout=30) as r:
+              assert r.status==200 and r.url==policy
+              assert b'RAVNSOUTH LTD' in r.read()
+          app=one(req('/apps',{'filter[bundleId]':'com.ravnsouth.repbook'})['data'],'Ravnsouth app')
+          aid=app['id']
+          assert aid=='6849974393','Unexpected app ID'
+          v=one(req('/apps/'+aid+'/appStoreVersions',{'filter[platform]':'IOS','filter[versionString]':'1.0.2'})['data'],'iOS 1.0.2')
+          vid=v['id']
+          if state(v) in ['WAITING_FOR_REVIEW','IN_REVIEW','PENDING_APPLE_RELEASE','PENDING_DEVELOPER_RELEASE','READY_FOR_SALE','READY_FOR_DISTRIBUTION']:
+              print('Already submitted, no duplicate action:',state(v));raise SystemExit(0)
+          assert state(v) in ['PREPARE_FOR_SUBMISSION','READY_FOR_REVIEW','METADATA_REJECTED','REJECTED','DEVELOPER_REJECTED']
+          builds=req('/builds',{'filter[app]':aid,'filter[version]':'11','include':'preReleaseVersion','limit':200})
+          releases={p['id']:p['attributes'] for p in builds.get('included',[]) if p['type']=='preReleaseVersions'}
+          matches=[]
+          for b in builds['data']:
+              link=b.get('relationships',{}).get('preReleaseVersion',{}).get('data')
+              pr=releases.get(link['id'],{}) if link else {}
+              if pr.get('platform')=='IOS' and pr.get('version')=='1.0.2' and b['attributes'].get('processingState')=='VALID' and not b['attributes'].get('expired'): matches.append(b)
+          build=one(matches,'valid exact build 11')
+          assert req('/appStoreVersions/'+vid+'/relationships/build')['data']['id']==build['id'],'Selected build changed'
+          infos=req('/apps/'+aid+'/appInfos')['data']
+          editable=[i for i in infos if i['attributes'].get('appStoreState') in ['PREPARE_FOR_SUBMISSION','READY_FOR_REVIEW','METADATA_REJECTED','REJECTED','DEVELOPER_REJECTED']]
+          info=one(editable or infos,'editable app info')
+          for loc in req('/appInfos/'+info['id']+'/appInfoLocalizations')['data']:
+              assert loc['attributes'].get('privacyPolicyUrl')==policy,'Policy URL changed'
+          review=req('/appStoreVersions/'+vid+'/appStoreReviewDetail')['data']['attributes']
+          assert all(review.get(k) for k in ['contactFirstName','contactLastName','contactPhone','contactEmail','demoAccountName','demoAccountPassword']),'Review details missing'
+          locs=req('/appStoreVersions/'+vid+'/appStoreVersionLocalizations')['data']
+          assert {l['attributes']['locale'] for l in locs}=={'en-GB'},'Unexpected additional localization; not automatically overwritten'
+          loc=one(locs,'UK English listing'); lid=loc['id']
+          assert all(loc['attributes'].get(k) for k in ['description','keywords','supportUrl'])
+          files=[('iPhone-Dynamic-Island.png','APP_IPHONE_61',[(1179,2556),(1206,2622)]),('iPad-13-inch.png','APP_IPAD_PRO_3GEN_129',[(2064,2752),(2048,2732)])]
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'verified-ios-store-shots'
+          assert {p.name for p in root.iterdir()}=={f[0] for f in files},'Unexpected screenshot artifact contents'
+          for name,kind,dimensions in files:
+              p=root/name
+              with Image.open(p) as im:
+                  assert im.format=='PNG' and im.mode=='RGB' and im.size in dimensions
+                  assert im.getbbox() is not None
+                  print('Verified screenshot',name,im.size)
+          def upload_parts(ops,raw):
+              assert ops
+              ranges=[]
+              for op in ops:
+                  offset,length=op['offset'],op['length']
+                  assert isinstance(offset,int) and isinstance(length,int) and 0<=offset<offset+length<=len(raw)
+                  assert urllib.parse.urlparse(op['url']).scheme=='https'
+                  headers={h['name']:h['value'] for h in op['requestHeaders']}
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(op['url'],data=raw[offset:offset+length],method=op['method'],headers=headers),timeout=120) as response:
+                          assert 200<=response.status<300
+                  except Exception:
+                      raise RuntimeError('Apple screenshot byte transfer failed; signed upload URL withheld') from None
+                  ranges.append((offset,offset+length))
+              end=0
+              for a,b in sorted(ranges):
+                  assert a==end
+                  end=b
+              assert end==len(raw)
+          def wait_legacy(sid):
+              for _ in range(45):
+                  a=req('/appScreenshots/'+sid)['data']['attributes']
+                  st=a.get('assetDeliveryState',{}).get('state')
+                  if st=='COMPLETE': return
+                  if st=='FAILED': raise RuntimeError('Apple screenshot processing failed')
+                  time.sleep(4)
+              raise RuntimeError('Apple screenshot processing timed out')
+          def legacy():
+              sets=req('/appStoreVersionLocalizations/'+lid+'/appScreenshotSets')['data']
+              for name,kind,_ in files:
+                  raw=(root/name).read_bytes()
+                  checksum=hashlib.md5(raw).hexdigest()
+                  found=[s for s in sets if s['attributes']['screenshotDisplayType']==kind]
+                  if not found:
+                      s=req('/appScreenshotSets',method='POST',data={'data':{'type':'appScreenshotSets','attributes':{'screenshotDisplayType':kind},'relationships':{'appStoreVersionLocalization':rel('appStoreVersionLocalizations',lid)}}})['data']
+                  else:s=one(found,kind+' set')
+                  sid=s['id']
+                  shots=req('/appScreenshotSets/'+sid+'/appScreenshots')['data']
+                  same=[x for x in shots if x['attributes'].get('sourceFileChecksum')==checksum and x['attributes'].get('assetDeliveryState',{}).get('state')=='COMPLETE']
+                  if same:
+                      print('Already uploaded verified screenshot',name);continue
+                  assert len(shots)<10,'Existing screenshots preserved; set is full'
+                  image=req('/appScreenshots',method='POST',data={'data':{'type':'appScreenshots','attributes':{'fileName':name,'fileSize':len(raw)},'relationships':{'appScreenshotSet':rel('appScreenshotSets',sid)}}})['data']
+                  upload_parts(image['attributes']['uploadOperations'],raw)
+                  iid=image['id']
+                  req('/appScreenshots/'+iid,method='PATCH',data={'data':{'type':'appScreenshots','id':iid,'attributes':{'uploaded':True,'sourceFileChecksum':checksum}}})
+                  wait_legacy(iid)
+                  print('Apple accepted',name,kind)
+          def strings(x):
+              if isinstance(x,str): yield x
+              elif isinstance(x,list):
+                  for item in x: yield from strings(item)
+              elif isinstance(x,dict):
+                  for k,item in x.items():
+                      yield k
+                      yield from strings(item)
+          class CatalogError(RuntimeError): pass
+          def modern(lib,ref):
+              resources=ref['data'] if isinstance(ref['data'],list) else [ref['data']]
+              cat={}
+              for obj in resources:
+                  for k,val in obj.get('attributes',{}).items():
+                      if isinstance(val,list): cat.setdefault(k,[]).extend(val)
+              image_specs=cat.get('imageSpecs',[])
+              placement_types=cat.get('placementTypes',[])
+              mappings=[]
+              for pt in placement_types:
+                  if 'APP_SCREENSHOT' in list(strings(pt)) and 'specMappings' in pt:
+                      if any(pt.get(k)=='APP_SCREENSHOT' for k in ['placementType','type','id','identifier']): mappings.extend(pt['specMappings'])
+              # Some catalog versions identify the type via a different field.
+              if not mappings:
+                  for pt in placement_types:
+                      if 'APP_SCREENSHOT' in pt.values() and 'specMappings' in pt: mappings.extend(pt['specMappings'])
+              if not mappings:
+                  raise CatalogError('Apple reference catalog did not expose screenshot spec mappings')
+              def group_for(size,kind):
+                  widths,heights=size
+                  specs={s['specId'] for s in image_specs if s.get('dimensions',{}).get('minWidth')==widths and s.get('dimensions',{}).get('maxWidth')==widths and s.get('dimensions',{}).get('minHeight')==heights and s.get('dimensions',{}).get('maxHeight')==heights and 'APP_SCREENSHOT' in s.get('compatiblePlacementTypes',[])}
+                  candidates=set()
+                  for m in mappings:
+                      vals=set(strings(m))
+                      if vals & specs:
+                          candidates.update(s for s in vals if s.endswith('_PROFILE'))
+                  if kind.startswith('APP_IPHONE'):
+                      candidates={g for g in candidates if 'IPHONE' in g and ('MEDIUM' in g or '61' in g)}
+                  else:
+                      candidates={g for g in candidates if 'IPAD' in g}
+                  if len(candidates)!=1: raise CatalogError('Could not uniquely resolve '+kind+' in reference data; matched '+str(sorted(candidates)))
+                  return one(sorted(candidates),'correct target group for '+kind), specs
+              # Discover and verify both groups before writing Apple asset records.
+              plans=[]
+              for name,kind,_ in files:
+                  p=root/name
+                  with Image.open(p) as image: size=image.size
+                  group,specs=group_for(size,kind)
+                  plans.append((p,group,specs,size))
+              libid=lib['data']['id']
+              for p,group,specs,size in plans:
+                  raw=p.read_bytes()
+                  tag='Ravnsouth 1.0.2 build 11 '+p.stem+' '+hashlib.sha256(raw).hexdigest()[:12]
+                  images=req('/appAssetLibraries/'+libid+'/images',{'filter[referenceName]':tag})['data']
+                  reusable=[x for x in images if x['attributes'].get('referenceName')==tag and x['attributes'].get('state') in ['PREPARE_FOR_SUBMISSION','APPROVED','READY_FOR_REVIEW']]
+                  if reusable:
+                      image=one(reusable,'existing verified captured image')
+                  else:
+                      assert not images,'Unfinished asset reservation exists; check before duplicate upload'
+                      image=req('/appAssetLibraryImages',method='POST',data={'data':{'type':'appAssetLibraryImages','attributes':{'fileName':p.name,'fileSize':len(raw),'category':'APP_SCREENSHOTS_AND_PREVIEWS','referenceName':tag},'relationships':{'assetLibrary':rel('appAssetLibraries',libid)}}})['data']
+                      upload_parts(image['attributes']['uploadOperations'],raw)
+                      iid=image['id']
+                      req('/appAssetLibraryImages/'+iid,method='PATCH',data={'data':{'type':'appAssetLibraryImages','id':iid,'attributes':{'uploaded':True}}})
+                  iid=image['id']
+                  for _ in range(45):
+                      a=req('/appAssetLibraryImages/'+iid)['data']['attributes']
+                      if a['state'] in ['PREPARE_FOR_SUBMISSION','APPROVED','READY_FOR_REVIEW']: break
+                      if a['state']=='FAILED': raise RuntimeError('Apple image processing failed')
+                      time.sleep(4)
+                  else: raise RuntimeError('Screenshot processing timed out')
+                  assert a['specId'] in specs and (a['imageAsset']['width'],a['imageAsset']['height'])==size
+                  placements=req('/appStoreVersionLocalizations/'+lid+'/placements')['data']
+                  existing=[x for x in placements if x['attributes']['placementGroup']==group and x.get('relationships',{}).get('image',{}).get('data',{}).get('id')==iid]
+                  if existing: placement=one(existing,'existing exact image placement')
+                  else: placement=req('/appAssetLibraryPlacements',method='POST',data={'data':{'type':'appAssetLibraryPlacements','attributes':{'placementType':'APP_SCREENSHOT','placementGroup':group},'relationships':{'image':rel('appAssetLibraryImages',iid),'appStoreVersionLocalization':rel('appStoreVersionLocalizations',lid)}}})['data']
+                  a=req('/appAssetLibraryPlacements/'+placement['id'])['data']['attributes']
+                  assert a['placementGroup']==group and a['placementType']=='APP_SCREENSHOT' and a['state'].startswith('PARENT_')
+                  print('Apple accepted screenshot and placement:',p.name,group,a['state'])
+          try:
+              lib=req('/apps/'+aid+'/assetLibrary')
+              ref=req('/appAssetLibraryRefData')
+          except ASCError as e:
+              # No mutation has occurred; use the still-supported set-based API only if the newer endpoints are unavailable.
+              if e.status not in (400,404,410): raise
+              legacy()
+          else:
+              try: modern(lib,ref)
+              except CatalogError as e:
+                  # This exception occurs only during preflight, before any asset has been created.
+                  print('Modern catalog lookup not conclusive; using set-based API:',str(e))
+                  legacy()
+          print('Both required iOS screenshots verified in App Store Connect')
+          # Find exactly this app version if it is already present in a draft submission.
+          subs=req('/apps/'+aid+'/reviewSubmissions')['data']
+          selected=None
+          for sub in subs:
+              st=sub['attributes'].get('state')
+              if st not in ['READY_FOR_REVIEW','WAITING_FOR_REVIEW','IN_REVIEW','UNRESOLVED_ISSUES']: continue
+              items=req('/reviewSubmissions/'+sub['id']+'/items')['data']
+              versions=[it.get('relationships',{}).get('appStoreVersion',{}).get('data') for it in items]
+              if any(x and x['id']==vid for x in versions):
+                  assert len(items)==1,'Existing review submission includes unrelated items; not submitting them'
+                  selected=sub
+                  break
+          if selected and selected['attributes'].get('state') in ['WAITING_FOR_REVIEW','IN_REVIEW']:
+              print('Already waiting for Apple review:',selected['attributes']['state']);raise SystemExit(0)
+          if selected is None:
+              selected=req('/reviewSubmissions',method='POST',data={'data':{'type':'reviewSubmissions','attributes':{'platform':'IOS'},'relationships':{'app':rel('apps',aid)}}})['data']
+              req('/reviewSubmissionItems',method='POST',data={'data':{'type':'reviewSubmissionItems','relationships':{'reviewSubmission':rel('reviewSubmissions',selected['id']),'appStoreVersion':rel('appStoreVersions',vid)}}})
+          rid=selected['id']
+          items=req('/reviewSubmissions/'+rid+'/items')['data']
+          assert len(items)==1 and items[0].get('relationships',{}).get('appStoreVersion',{}).get('data',{}).get('id')==vid
+          req('/reviewSubmissions/'+rid,method='PATCH',data={'data':{'type':'reviewSubmissions','id':rid,'attributes':{'submitted':True}}})
+          for _ in range(20):
+              actual=req('/appStoreVersions/'+vid)['data']
+              if state(actual) in ['WAITING_FOR_REVIEW','IN_REVIEW','PENDING_APPLE_RELEASE','PENDING_DEVELOPER_RELEASE']:
+                  print('VERIFIED APPLE REVIEW SUBMISSION:',state(actual),'version 1.0.2 build 11')
+                  break
+              time.sleep(5)
+          else:
+              raise RuntimeError('Review request returned but Apple version status not yet verified; inspect before retrying')
+          
+          PY
