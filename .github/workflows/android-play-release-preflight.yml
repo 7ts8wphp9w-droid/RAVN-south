@@ -1,7 +1,7 @@
-name: Android only - Google Play package and upload signing audit
+name: Android only - Google Play build 14 package and upload signing audit
 on:
   push:
-    branches: [android/play-billing-build12]
+    branches: [android/internal-signing-build14]
     paths: ['.github/workflows/android-play-release-preflight.yml']
 permissions:
   actions: read
@@ -14,8 +14,8 @@ jobs:
       - name: Download tested Android-only artifacts from known successful build
         uses: actions/download-artifact@v4
         with:
-          name: Ravnsouth-Android-build12-Play-billing-preview-NOT-FOR-LAUNCH
-          run-id: '51237566354'
+          name: Ravnsouth-Android-build14-Play-billing-preview-NOT-FOR-LAUNCH
+          run-id: '51332367416'
           github-token: ${{ github.token }}
           path: candidate
       - name: Validate package name, test APK, SDK level, unsigned Android bundle
@@ -28,7 +28,7 @@ jobs:
           aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
           test -x "$aapt"
           "$aapt" dump badging "$apk" > manifest.txt
-          grep -E "^package: name='com.ravnsouth.repbook'.*versionCode='12'.*versionName='1.0.2'" manifest.txt
+          grep -E "^package: name='com.ravnsouth.repbook'.*versionCode='14'.*versionName='1.0.4'" manifest.txt
           grep -E "^targetSdkVersion:'(36|37|38)'" manifest.txt
           grep -E "^uses-permission: name='com.android.vending.BILLING'" manifest.txt
           unzip -tq "$aab"
@@ -81,15 +81,15 @@ jobs:
           test "$actual" = "$expected"
           aab="$(find candidate -name app-release.aab -type f)"
           mkdir -p signed
-          jarsigner -keystore "$ks" -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD -keypass:env ANDROID_UPLOAD_KEY_PASSWORD -signedjar signed/Ravnsouth-1.0.2-build12-INTERNAL-TEST.aab "$aab" "$ANDROID_UPLOAD_KEY_ALIAS"
-          jarsigner -verify signed/Ravnsouth-1.0.2-build12-INTERNAL-TEST.aab | grep 'jar verified'
-          actual="$(keytool -printcert -jarfile signed/Ravnsouth-1.0.2-build12-INTERNAL-TEST.aab | sed -n 's/.*SHA256: //p' | tr -d ':\r\n ')"
+          jarsigner -keystore "$ks" -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD -keypass:env ANDROID_UPLOAD_KEY_PASSWORD -signedjar signed/Ravnsouth-1.0.4-build14-INTERNAL-TEST.aab "$aab" "$ANDROID_UPLOAD_KEY_ALIAS"
+          jarsigner -verify signed/Ravnsouth-1.0.4-build14-INTERNAL-TEST.aab | grep 'jar verified'
+          actual="$(keytool -printcert -jarfile signed/Ravnsouth-1.0.4-build14-INTERNAL-TEST.aab | sed -n 's/.*SHA256: //p' | tr -d ':\r\n ')"
           test "$actual" = "$expected"
           echo 'Signed with the verified upload certificate. Internal test only.'
       - name: Preserve signed test candidate if available
         if: steps.credentials.outputs.signable == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Ravnsouth-Android-build12-signed-INTERNAL-TEST-only
+          name: Ravnsouth-Android-build14-signed-INTERNAL-TEST-only
           path: signed/*.aab
           if-no-files-found: error
