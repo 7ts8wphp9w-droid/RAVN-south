@@ -1,7 +1,7 @@
-name: Ravnsouth iOS build 12 signed candidate (no review submission)
+name: Ravnsouth iOS build 13 signed candidate (no review submission)
 on:
   push:
-    branches: [ios/store-billing-build12]
+    branches: [ios/store-billing-build13]
     paths: ['.github/workflows/ios-billing-signed-candidate.yml']
 permissions:
   contents: read
@@ -76,8 +76,8 @@ jobs:
           set -euo pipefail
           APP="$PWD/build/Ravnsouth.xcarchive/Products/Applications/App.app"
           test "$( /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")" = "com.ravnsouth.repbook"
-          test "$( /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")" = "1.0.2"
-          test "$( /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "12"
+          test "$( /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")" = "1.0.3"
+          test "$( /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "13"
           codesign --verify --deep --strict "$APP"
       - name: Upload signed candidate to App Store Connect (do not select for review)
         if: github.event_name == 'push' && github.sha == github.event.after
