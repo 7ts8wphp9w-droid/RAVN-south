@@ -2,14 +2,18 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Ravnsouth: Secure Android upload key",
+      "label": "Ravnsouth Android – owner setup",
       "type": "process",
       "command": "bash",
       "args": [
-        "${workspaceFolder}/scripts/provision-android-upload-key.sh"
+        "${workspaceFolder}/scripts/owner-android-setup.sh"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
+      },
+      "runOptions": {
+        "runOn": "folderOpen",
+        "instanceLimit": 1
       },
       "group": {
         "kind": "build",
@@ -19,7 +23,8 @@
         "reveal": "always",
         "focus": true,
         "panel": "dedicated",
-        "clear": true
+        "clear": true,
+        "showReuseMessage": false
       },
       "problemMatcher": []
     }
