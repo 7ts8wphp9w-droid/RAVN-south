@@ -2,7 +2,7 @@ name: Ravnsouth Android build 12 Play billing safety candidate
 on:
   push:
     branches: [android/play-billing-build12]
-    paths: ['mobile/**','native-billing/google-play-server/**','.github/workflows/android-play-billing-candidate.yml']
+    paths: ['mobile/**','native-billing/google-play-service/**','.github/workflows/android-play-billing-candidate.yml']
 permissions:
   contents: read
 concurrency:
@@ -24,7 +24,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Test purchase binding and safe acknowledgement
-        run: node --test native-billing/google-play-server/*.test.ts
+        run: node --test native-billing/google-play-service/*.test.ts
       - name: Prepare Android only
         working-directory: mobile
         run: |
@@ -40,7 +40,8 @@ jobs:
           node --check www/app.js
           npx cap sync android
           test ! -d ios
-          grep -F 'PURCHASES_ENABLED = false' android/app/src/main/java/com/ravnsouth/repbook/RavnStoreBillingPlugin.java
+          grep -F 'preflight.getBool("ready",false)' android/app/src/main/java/com/ravnsouth/repbook/RavnStoreBillingPlugin.java
+          grep -F 'Google Play payment verified' www/member-billing.js
           grep -F 'const web=false;' www/member-billing.js
       - name: Compile separate Android test APK and unsigned AAB
         working-directory: mobile/android
