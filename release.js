@@ -1,1 +1,1 @@
-window.ravnRelease = "1.0.3";
+window.ravnRelease = "1.0.4";
