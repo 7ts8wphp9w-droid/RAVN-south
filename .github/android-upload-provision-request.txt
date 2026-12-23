@@ -1,1 +1,3 @@
 Owner authorized a new Android-only upload signing key and saved the one-time repository secrets token. Run provisioning once; never replace existing signing credentials. Internal test only.
+
+Recheck after owner confirmed the saved Actions secret exists.
