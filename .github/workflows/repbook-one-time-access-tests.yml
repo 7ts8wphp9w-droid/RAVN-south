@@ -31,3 +31,24 @@ jobs:
         env:
           PGPASSWORD: test-only-password
         run: psql -h localhost -U postgres -d ravn_test -f native-billing/repbook-access/access-db-test.sql
+
+      - name: Verify shared cross-platform checkout reservation
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U postgres -d ravn_test -f native-billing/repbook-access/checkout-lock-test.sql
+      - name: Test two simultaneous payment attempts
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          psql -h localhost -U postgres -d ravn_test -v ON_ERROR_STOP=1 -c "update ravn_private.repbook_access_settings set launch_at=now()-interval '2 days'; insert into auth.users values ('44444444-4444-4444-4444-444444444444',now()-interval '1 day',now());"
+          for provider in stripe apple; do
+            psql -h localhost -U postgres -d ravn_test -At -v ON_ERROR_STOP=1 -c "set role service_role; select public.ravn_repbook_reserve_checkout('44444444-4444-4444-4444-444444444444',now()-interval '1 day',true,'$provider');" > "$provider.txt" &
+          done
+          wait
+          cat stripe.txt apple.txt
+          python - <<'PY'
+          import json
+          answers=[json.loads(line) for f in ['stripe.txt','apple.txt'] for line in open(f) if line.startswith('{')]
+          assert sorted(a['state'] for a in answers)==['pending','reserved'],answers
+          assert len({a['attempt_id'] for a in answers})==1,answers
+          PY
