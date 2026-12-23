@@ -1,7 +1,7 @@
-name: Ravnsouth Android build 13 Play billing safety candidate
+name: Ravnsouth Android build 14 Play billing safety candidate
 on:
   push:
-    branches: [android/play-billing-build13]
+    branches: [android/play-billing-build14]
     paths: ['mobile/**','native-billing/google-play-service/**','.github/workflows/android-play-billing-candidate.yml']
 permissions:
   contents: read
@@ -43,8 +43,8 @@ jobs:
           grep -F 'preflight.optBoolean("ready",false)' android/app/src/main/java/com/ravnsouth/repbook/RavnStoreBillingPlugin.java
           grep -F 'Google Play payment verified' www/member-billing.js
           grep -F 'const web=false;' www/member-billing.js
-          grep -F 'versionCode 13' android/app/build.gradle
-          grep -F 'versionName "1.0.3"' android/app/build.gradle
+          grep -F 'versionCode 14' android/app/build.gradle
+          grep -F 'versionName "1.0.4"' android/app/build.gradle
       - name: Compile separate Android test APK and unsigned AAB
         working-directory: mobile/android
         run: |
@@ -65,7 +65,7 @@ jobs:
       - name: Save Android candidate (not for launch)
         uses: actions/upload-artifact@v4
         with:
-          name: Ravnsouth-Android-build13-Play-billing-preview-NOT-FOR-LAUNCH
+          name: Ravnsouth-Android-build14-Play-billing-preview-NOT-FOR-LAUNCH
           path: |
             mobile/android/app/build/outputs/apk/debug/app-debug.apk
             mobile/android/app/build/outputs/bundle/release/app-release.aab
