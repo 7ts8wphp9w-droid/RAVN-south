@@ -1,0 +1,95 @@
+name: Android only - Google Play package and upload signing audit
+on:
+  push:
+    branches: [android/play-billing-build12]
+    paths: ['.github/workflows/android-play-release-preflight.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download tested Android-only artifacts from known successful build
+        uses: actions/download-artifact@v4
+        with:
+          name: Ravnsouth-Android-build12-Play-billing-preview-NOT-FOR-LAUNCH
+          run-id: '51237566354'
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Validate package name, test APK, SDK level, unsigned Android bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find candidate -name app-debug.apk -type f)"
+          aab="$(find candidate -name app-release.aab -type f)"
+          test -f "$apk" && test -f "$aab"
+          aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
+          test -x "$aapt"
+          "$aapt" dump badging "$apk" > manifest.txt
+          grep -E "^package: name='com.ravnsouth.repbook'.*versionCode='12'.*versionName='1.0.2'" manifest.txt
+          grep -E "^targetSdkVersion:'(36|37|38)'" manifest.txt
+          grep -E "^uses-permission: name='com.android.vending.BILLING'" manifest.txt
+          unzip -tq "$aab"
+          unzip -Z1 "$aab" | grep -E '^base/manifest/AndroidManifest.xml$'
+          unzip -Z1 "$aab" | grep -E '^base/dex/classes[0-9]*.dex$'
+          if unzip -Z1 "$aab" | grep -E '^META-INF/[^/]+\.(RSA|DSA|EC)$'; then echo 'Unexpected signed candidate; stop'; exit 1; fi
+          echo 'Android candidate validated. This is NOT a production release.'
+      - name: Verify secure signing and Google Play access configuration
+        id: credentials
+        shell: bash
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          ANDROID_UPLOAD_CERT_SHA256: ${{ secrets.ANDROID_UPLOAD_CERT_SHA256 }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          signing=['ANDROID_UPLOAD_KEYSTORE_BASE64','ANDROID_UPLOAD_KEYSTORE_PASSWORD','ANDROID_UPLOAD_KEY_ALIAS','ANDROID_UPLOAD_KEY_PASSWORD','ANDROID_UPLOAD_CERT_SHA256']
+          play=['GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL','GOOGLE_PLAY_SERVICE_ACCOUNT_PRIVATE_KEY']
+          s=all(bool(os.environ.get(k)) for k in signing)
+          p=all(bool(os.environ.get(k)) for k in play)
+          print('Upload signing complete: '+('yes' if s else 'no'))
+          print('Google Play Publisher credentials configured: '+('yes' if p else 'no'))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              out.write('signable='+str(s).lower()+'\n')
+          PY
+      - name: Sign only if the existing owner-provided upload key and expected certificate match
+        if: steps.credentials.outputs.signable == 'true'
+        shell: bash
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          ANDROID_UPLOAD_CERT_SHA256: ${{ secrets.ANDROID_UPLOAD_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/ravnsouth-upload-keystore"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$ks"
+          expected="$(printf '%s' "$ANDROID_UPLOAD_CERT_SHA256" | tr -d ' :\r\n' | tr '[:lower:]' '[:upper:]')"
+          [[ "$expected" =~ ^[0-9A-F]{64}$ ]]
+          actual="$(keytool -list -v -keystore "$ks" -alias "$ANDROID_UPLOAD_KEY_ALIAS" -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD | sed -n 's/.*SHA256: //p' | tr -d ':\r\n ')"
+          test "$actual" = "$expected"
+          aab="$(find candidate -name app-release.aab -type f)"
+          mkdir -p signed
+          jarsigner -keystore "$ks" -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD -keypass:env ANDROID_UPLOAD_KEY_PASSWORD -signedjar signed/Ravnsouth-1.0.2-build12-INTERNAL-TEST.aab "$aab" "$ANDROID_UPLOAD_KEY_ALIAS"
+          jarsigner -verify signed/Ravnsouth-1.0.2-build12-INTERNAL-TEST.aab | grep 'jar verified'
+          actual="$(keytool -printcert -jarfile signed/Ravnsouth-1.0.2-build12-INTERNAL-TEST.aab | sed -n 's/.*SHA256: //p' | tr -d ':\r\n ')"
+          test "$actual" = "$expected"
+          echo 'Signed with the verified upload certificate. Internal test only.'
+      - name: Preserve signed test candidate if available
+        if: steps.credentials.outputs.signable == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravnsouth-Android-build12-signed-INTERNAL-TEST-only
+          path: signed/*.aab
+          if-no-files-found: error
