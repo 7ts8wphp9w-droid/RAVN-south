@@ -13,7 +13,7 @@ die() { printf '\nSTOP: %s\n' "$*" >&2; exit 1; }
 [[ "${CODESPACES:-}" == true && "${GITHUB_USER:-}" == "$owner" ]] ||
   die 'This task is only for the Ravnsouth owner in their own GitHub Codespace.'
 cd "$(dirname "$0")/.."
-for bin in gh keytool openssl base64 git mktemp grep; do
+for bin in gh keytool openssl base64 git mktemp grep tr; do
   command -v "$bin" >/dev/null || die "Required tool unavailable: $bin"
 done
 [[ "$(git branch --show-current)" == android/owner-upload-key-setup ]] ||
@@ -30,7 +30,19 @@ owner_admin() {
   [[ "$(gh api --hostname github.com "repos/$repo" --jq '.id == 1412986775 and .permissions.admin == true' 2>/dev/null)" == true ]] &&
   gh secret list --repo "$repo" --json name >/dev/null 2>&1
 }
-if ! owner_admin; then
+# Check actual write access with a uniquely named, non-sensitive temporary
+# probe. Remove it before proceeding; never overwrite an existing secret.
+can_write_android_secrets() {
+  local probe result
+  probe="RAVNSOUTH_ANDROID_SETUP_CHECK_$(openssl rand -hex 8 | tr '[:lower:]' '[:upper:]')"
+  if ! printf '%s' 'permission-check-only' | gh secret set "$probe" --repo "$repo" >/dev/null 2>&1; then
+    return 1
+  fi
+  if ! gh secret delete "$probe" --repo "$repo" >/dev/null 2>&1; then
+    die "Permission probe could not be cleaned up: $probe. No upload key was created."
+  fi
+}
+if ! owner_admin || ! can_write_android_secrets; then
   # GitHub CLI's own device flow runs in the user's Codespace, not an external
   # agent. Keep its local authorization configuration isolated and remove it.
   export GH_CONFIG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ravnsouth-owner-auth.XXXXXXXX")"
@@ -49,7 +61,7 @@ if ! owner_admin; then
   printf 'Return here; this task continues automatically.\n\n'
   gh auth login --hostname github.com --web --git-protocol https </dev/null ||
     die 'GitHub sign-in did not complete. No Android key was created.'
-  owner_admin || die 'The signed-in account cannot administer Ravnsouth Actions secrets. No key was generated.'
+  owner_admin && can_write_android_secrets || die 'The signed-in account cannot write Ravnsouth Actions secrets. No key was generated.'
 fi
 
 # Existing names are never overwritten. The original validated script
