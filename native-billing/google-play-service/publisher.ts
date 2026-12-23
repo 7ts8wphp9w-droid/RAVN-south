@@ -1,6 +1,7 @@
 // Candidate server-side Publisher adapter only. Requires a Play Console service-account grant.
 // Never package this module or its credentials into the Android app.
 import {packageName,purchaseToken,products,verifyGoogle,type VerifiedGoogle} from './verification.ts';
+import {repbookProduct,type RepbookPublisher} from './repbook-access.ts';
 type Env='production'|'sandbox';
 type Receipt=Awaited<ReturnType<typeof verifyGoogle>>['records'];
 const scope='https://www.googleapis.com/auth/androidpublisher';
@@ -12,7 +13,7 @@ export interface Publisher {
   get(token:string):Promise<VerifiedGoogle>;
   acknowledge(token:string,product:string):Promise<void>;
 }
-export function createPublisher(email:string,privateKey:string,request:typeof fetch=fetch):Publisher&{product(id:string):Promise<any>}{
+export function createPublisher(email:string,privateKey:string,request:typeof fetch=fetch):Publisher&RepbookPublisher&{product(id:string):Promise<any>;repbookCatalogue():Promise<any>}{
   if(!/^[a-z0-9._-]+@[a-z0-9._-]+\.iam\.gserviceaccount\.com$/i.test(email)||!privateKey.includes('-----BEGIN PRIVATE KEY-----'))throw Error('Play service account not configured');
   let access='',expires=0;
   async function authorise(){
@@ -35,6 +36,9 @@ export function createPublisher(email:string,privateKey:string,request:typeof fe
     return r;
   }
   return {
+    async repbookCatalogue(){return (await call('oneTimeProducts/'+encodeURIComponent(repbookProduct),'GET')).json()},
+    async getRepbook(token){if(!purchaseToken(token))throw Error('Invalid purchase token');return (await call('purchases/productsv2/tokens/'+encodeURIComponent(token),'GET')).json()},
+    async acknowledgeRepbook(token){if(!purchaseToken(token))throw Error('Invalid purchase token');await call('purchases/products/'+encodeURIComponent(repbookProduct)+'/tokens/'+encodeURIComponent(token)+':acknowledge','POST')},
     async product(id){if(!Object.hasOwn(products,id))throw Error('Invalid plan');return (await call('subscriptions/'+encodeURIComponent(id),'GET')).json()},
     async get(token){if(!purchaseToken(token))throw Error('Invalid purchase token');return (await call('purchases/subscriptionsv2/tokens/'+encodeURIComponent(token),'GET')).json()},
     async acknowledge(token,product){if(!purchaseToken(token)||!Object.hasOwn(products,product))throw Error('Invalid purchase acknowledgement');await call('purchases/subscriptions/'+encodeURIComponent(product)+'/tokens/'+encodeURIComponent(token)+':acknowledge','POST')}
