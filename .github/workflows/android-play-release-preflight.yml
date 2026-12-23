@@ -93,3 +93,5 @@ jobs:
           name: Ravnsouth-Android-build14-signed-INTERNAL-TEST-only
           path: signed/*.aab
           if-no-files-found: error
+
+# Recheck owner-provisioned Android upload signing secrets; internal test only.
