@@ -5,14 +5,14 @@ type Env='production'|'sandbox';
 type Receipt=Awaited<ReturnType<typeof verifyGoogle>>['records'];
 const scope='https://www.googleapis.com/auth/androidpublisher';
 const oauthEndpoint='https://oauth2.googleapis.com/token';
-const publisher='https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'+packageName+'/purchases/';
+const publisher='https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'+packageName+'/';
 function b64(bytes:Uint8Array){return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
 const utf8=new TextEncoder();
 export interface Publisher {
   get(token:string):Promise<VerifiedGoogle>;
   acknowledge(token:string,product:string):Promise<void>;
 }
-export function createPublisher(email:string,privateKey:string,request:typeof fetch=fetch):Publisher{
+export function createPublisher(email:string,privateKey:string,request:typeof fetch=fetch):Publisher&{product(id:string):Promise<any>}{
   if(!/^[a-z0-9._-]+@[a-z0-9._-]+\.iam\.gserviceaccount\.com$/i.test(email)||!privateKey.includes('-----BEGIN PRIVATE KEY-----'))throw Error('Play service account not configured');
   let access='',expires=0;
   async function authorise(){
@@ -35,8 +35,9 @@ export function createPublisher(email:string,privateKey:string,request:typeof fe
     return r;
   }
   return {
-    async get(token){if(!purchaseToken(token))throw Error('Invalid purchase token');return (await call('subscriptionsv2/tokens/'+encodeURIComponent(token),'GET')).json()},
-    async acknowledge(token,product){if(!purchaseToken(token)||!Object.hasOwn(products,product))throw Error('Invalid purchase acknowledgement');await call('subscriptions/'+encodeURIComponent(product)+'/tokens/'+encodeURIComponent(token)+':acknowledge','POST')}
+    async product(id){if(!Object.hasOwn(products,id))throw Error('Invalid plan');return (await call('subscriptions/'+encodeURIComponent(id),'GET')).json()},
+    async get(token){if(!purchaseToken(token))throw Error('Invalid purchase token');return (await call('purchases/subscriptionsv2/tokens/'+encodeURIComponent(token),'GET')).json()},
+    async acknowledge(token,product){if(!purchaseToken(token)||!Object.hasOwn(products,product))throw Error('Invalid purchase acknowledgement');await call('purchases/subscriptions/'+encodeURIComponent(product)+'/tokens/'+encodeURIComponent(token)+':acknowledge','POST')}
   }
 }
 // persist MUST use the service-only receipt RPC and a private encrypted token vault,
