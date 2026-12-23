@@ -51,8 +51,8 @@ public class RavnStoreBillingPlugin extends Plugin {
                 io.execute(()->{
                     try{
                         JSObject verified=verify(evidence,pending.access,pending.environment);
-                        if(!verified.getBool("verified",false))throw new Exception();
-                        JSObject response=new JSObject();response.put("status",verified.getBool("active",false)?"verified":"pending");response.put("environment",pending.environment);pending.call.resolve(response);
+                        if(!verified.optBoolean("verified",false))throw new Exception();
+                        JSObject response=new JSObject();response.put("status",verified.optBoolean("active",false)?"verified":"pending");response.put("environment",pending.environment);pending.call.resolve(response);
                     }catch(Exception e){pending.call.reject("Purchase not confirmed. Restore purchases before retrying.");}
                 });
             })
@@ -87,8 +87,8 @@ public class RavnStoreBillingPlugin extends Plugin {
     }
     private String environment(JSObject health){
         if(!"ravnsouth-google-play-subscriptions".equals(health.getString("service")))return "";
-        if(health.getBool("productionEnabled",false))return "production";
-        if(health.getBool("sandboxEnabled",false))return "sandbox";
+        if(health.optBoolean("productionEnabled",false))return "production";
+        if(health.optBoolean("sandboxEnabled",false))return "sandbox";
         return "";
     }
     private String obfuscatedAccount(String account)throws Exception{
@@ -144,7 +144,7 @@ public class RavnStoreBillingPlugin extends Plugin {
                 if(!e.equals(environment(request(null,null))))throw new Exception();
                 JSObject body=command("preflight",e);body.put("productId",id);
                 JSObject preflight=request(access,body);
-                if(!preflight.getBool("ready",false)||!member.equalsIgnoreCase(preflight.getString("member"))||!obfuscatedAccount(member).equals(preflight.getString("obfuscatedAccountId")))throw new Exception();
+                if(!preflight.optBoolean("ready",false)||!member.equalsIgnoreCase(preflight.getString("member"))||!obfuscatedAccount(member).equals(preflight.getString("obfuscatedAccountId")))throw new Exception();
                 connected(call,()->billing.queryProductDetailsAsync(query(Collections.singletonList(id)),(result,response)->{
                     if(result.getResponseCode()!=BillingClient.BillingResponseCode.OK||response.getProductDetailsList().size()!=1){call.reject("Subscription unavailable");return;}
                     ProductDetails p=response.getProductDetailsList().get(0);ProductDetails.SubscriptionOfferDetails offer=ordinaryMonthly(p);
@@ -174,7 +174,7 @@ public class RavnStoreBillingPlugin extends Plugin {
                 int count=0;
                 for(Purchase p:purchases){
                     if(p.getPurchaseState()!=Purchase.PurchaseState.PURCHASED)continue;
-                    try{JSObject v=verify(p,access,e);if(v.getBool("verified",false)&&v.getBool("active",false))count++;}catch(Exception ignored){}
+                    try{JSObject v=verify(p,access,e);if(v.optBoolean("verified",false)&&v.optBoolean("active",false))count++;}catch(Exception ignored){}
                 }
                 JSObject data=new JSObject();data.put("verifiedCount",count);call.resolve(data);
             });
