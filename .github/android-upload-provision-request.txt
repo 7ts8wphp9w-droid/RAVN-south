@@ -3,3 +3,5 @@ Owner authorized a new Android-only upload signing key and saved the one-time re
 Recheck after owner confirmed the saved Actions secret exists.
 
 Test step-scoped loading after the owner verified the repository secret.
+
+Owner confirmed updated secret value on GitHub at 22:05 GMT.
