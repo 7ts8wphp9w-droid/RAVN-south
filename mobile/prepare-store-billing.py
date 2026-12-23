@@ -1,4 +1,4 @@
-"""Apply mobile-only compatibility changes after copying the 1.0.2 web snapshot."""
+"""Apply mobile-only compatibility changes after copying the 1.0.3 web snapshot."""
 from pathlib import Path
 import plistlib
 from PIL import Image, ImageDraw
@@ -19,8 +19,8 @@ replace('www/member-safety.js',"location.origin+'/'+route","'https://ravnsouth.c
 replace('www/premium-sandbox.js',"const requested=new URLSearchParams(location.search).get('billing')==='sandbox';","const requested=false; // Native test/review distribution: no external checkout.")
 # Fix the outdated disclaimer about the newly launched Wings Messenger.
 replace('www/disclaimer.js',"The site currently does not provide live member messaging, verified identities, background checks or a staffed moderation service. A matching suggestion is not a safety assurance. Do not use demo messaging or contact forms to seek urgent help, and do not assume that anyone has received a message.","Wings Messenger provides private member messaging and group conversations. You can report a message or member and block members in Wings. Accounts are not verified identities and we do not perform background checks. Do not use messaging or contact forms to seek urgent help; they are not monitored for emergencies.")
-replace('android/app/build.gradle','versionCode 1\n','versionCode 12\n')
-replace('android/app/build.gradle','versionName "1.0"','versionName "1.0.2"')
+replace('android/app/build.gradle','versionCode 1\n','versionCode 13\n')
+replace('android/app/build.gradle','versionName "1.0"','versionName "1.0.3"')
 replace('android/app/build.gradle','compileSdk = rootProject.ext.compileSdkVersion','compileSdk = rootProject.ext.compileSdkVersion\n    buildToolsVersion "36.0.0"')
 replace('android/app/src/main/AndroidManifest.xml','android:allowBackup="true"','android:allowBackup="false"')
 # Preserve the approved previous native launcher artwork rather than invent a new one.
@@ -67,4 +67,4 @@ s=p.read_text()
 assert 'extends BridgeActivity' in s
 s=s.replace('extends BridgeActivity {','extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(RavnStoreBillingPlugin.class);\n        super.onCreate(savedInstanceState);\n    }')
 p.write_text(s)
-assert 'versionCode 12' in (base/'android/app/build.gradle').read_text()
+assert 'versionCode 13' in (base/'android/app/build.gradle').read_text()
