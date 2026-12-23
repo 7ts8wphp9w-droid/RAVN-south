@@ -1,0 +1,60 @@
+name: Preview - Repbook glass profiles and matching coach header
+on:
+  push:
+    branches: [design/repbook-glass-coach-header]
+    paths: ['.github/workflows/repbook-glass-design-preview.yml']
+permissions:
+  contents: read
+jobs:
+  responsive-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate JavaScript
+        run: node --check app.js
+      - name: Install browser test tooling
+        run: |
+          npm install --no-save --package-lock=false playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Test layout and verified online styling in a browser
+        run: |
+          cat > .preview-test.cjs <<'JS'
+          const { chromium }=require('playwright');
+          const fs=require('fs');
+          const assert=require('node:assert/strict');
+          (async()=>{
+           const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+           const css=['styles.css','vault-social.css','repbook.1809c2f0.css'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
+           const app=fs.readFileSync('app.js','utf8'), social=fs.readFileSync('vault-social.3ef5f6b6.js','utf8');
+           assert.ok(app.includes("['/ai-coaching','Meet the Coaches']"));
+           assert.ok(social.includes('class="rep-glass rep-ai-link" href="#/ai-coaching"'));
+           assert.ok(social.includes("dot.dataset.online=online===true?'true':online===false?'false':'unknown'"));
+           console.log('Footer and Repbook AI link use the identical coaching route; presence remains authoritative.');
+           const people=[['Alex Henderson',1,'false'],['Morgan',1,'true'],['Taylor',1,'false'],['Casey',3,'true'],['Jordan Washington',1,'unknown'],['Sky',1,'false'],['Pat',1,'false']];
+           const rows=people.map(([name,level,status],i)=>`<li class="rep-people-row"><a class="rep-people-profile" href="#/repbook/member/${i}"><span class="rep-people-photo"><span class="vs-avatar">${name[0]}</span></span><span class="rep-people-identity"><strong>${name}</strong><span class="profile-level">LVL ${level}</span></span><span class="rep-people-status" data-online="${status}" role="img" aria-label="${status==='true'?'Online':status==='false'?'Offline':'Online status unavailable'}"></span></a>${i===6?'<button type="button" class="rep-people-follow" aria-label="Follow Pat">+</button>':''}</li>`).join('');
+           for(const width of [320,360,375,390,430,800]){
+            const page=await browser.newPage({viewport:{width,height:800},deviceScaleFactor:1});
+            await page.setContent(`<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;background:#080709;color:#f1eaf4;font:15px system-ui,sans-serif}.rep-people-directory{margin:14px 14px;padding-top:4px} .profile-level{border-radius:999px} ${css}</style></head><body><main class="rep-people-directory"><label class="rep-people-search">⌕ <input placeholder="Search members…" type="search"></label><ul class="rep-people-list">${rows}</ul></main></body></html>`);
+            const result=await page.evaluate(()=>{
+             let rows=[...document.querySelectorAll('.rep-people-row')], a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect(),c=rows[2].getBoundingClientRect();
+             let labels=rows.map(row=>{let n=row.querySelector('strong'), id=row.querySelector('.rep-people-identity'), photo=row.querySelector('.rep-people-photo'), dot=row.querySelector('.rep-people-status');let p=photo.getBoundingClientRect(), i=id.getBoundingClientRect(), d=dot.getBoundingClientRect();return {fits:p.right<=i.left+.5&&i.right<=d.left+.5&&d.right<=row.getBoundingClientRect().right,overflow:n.scrollWidth>n.clientWidth+1};});
+             let online=document.querySelector('[data-online=true]'),offline=document.querySelector('[data-online=false]'),unknown=document.querySelector('[data-online=unknown]');
+             return {twoAcross:Math.abs(a.top-b.top)<1&&c.top>a.top,overflow:document.documentElement.scrollWidth>innerWidth,labels,online:getComputedStyle(online).boxShadow,offline:getComputedStyle(offline).boxShadow,unknown:getComputedStyle(unknown).boxShadow};
+            });
+            assert.ok(result.twoAcross,`not two across at ${width}`);assert.ok(!result.overflow,`page overflow at ${width}`);assert.ok(result.labels.every(x=>x.fits&&!x.overflow),`overlap width ${width}: ${JSON.stringify(result.labels)}`);assert.notEqual(result.online,result.offline);assert.equal(result.offline,result.unknown);
+            if(width===390)await page.screenshot({path:'people-browser-preview.png'});
+            console.log(`${width}px: two in each row, no overlap; online-only glow`);await page.close();
+           }
+           await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node .preview-test.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Repbook-glass-layout-draft
+          path: people-browser-preview.png
+          if-no-files-found: error
