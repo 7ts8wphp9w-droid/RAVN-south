@@ -4,10 +4,11 @@ on:
     branches: ['android/store-screenshots-build14']
 permissions:
   contents: read
+  actions: read
 jobs:
   android-screenshots:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,48 +22,61 @@ jobs:
           java-version: '21'
       - name: Test Android purchase verification modules
         run: node --test native-billing/google-play-service/*.test.ts
-      - name: Build exact Android preview (no iOS, no signing secrets)
-        working-directory: mobile
+      - name: Download the exact successful Android build 14 test artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Ravnsouth-Android-build14-Play-billing-preview-NOT-FOR-LAUNCH
+          run-id: '51332367416'
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Install official Android SDK command line tools
+        shell: bash
         run: |
           set -euo pipefail
-          python3 -m venv .venv
-          . .venv/bin/activate
-          pip install Pillow==13.0.0
-          npm ci
-          python stage-web.py
-          npx cap add android
-          python prepare-store-billing.py
-          node --check www/member-billing.js
-          node --check www/app.js
-          npx cap sync android
-          test ! -d ios
-          grep -F 'versionCode 14' android/app/build.gradle
-          grep -F 'const web=false;' www/member-billing.js
-          cd android
-          ./gradlew --no-daemon :app:assembleDebug
+          export ANDROID_HOME="$RUNNER_TEMP/ravnsouth-screenshot-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/ravnsouth-commandline.zip"
+          echo "5fdcc763663eefb86a5b8879697aa6088b041e70  $RUNNER_TEMP/ravnsouth-commandline.zip" | sha1sum -c -
+          unzip -q "$RUNNER_TEMP/ravnsouth-commandline.zip" -d "$RUNNER_TEMP/ravnsouth-commandline"
+          mv "$RUNNER_TEMP/ravnsouth-commandline/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          set -o pipefail
+          "$SDKMANAGER" "build-tools;36.0.0" "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64"
+          apk="$(find candidate -type f -name app-debug.apk)"
+          test -f "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > manifest.txt
+          grep -E "^package: name='com.ravnsouth.repbook'.*versionCode='14'.*versionName='1.0.4'" manifest.txt
+          grep -E "^targetSdkVersion:'36'" manifest.txt
       - name: Capture real Android screens on an official SDK emulator
         shell: bash
         run: |
           set -euo pipefail
           test -e /dev/kvm || { echo 'Hardware acceleration unavailable; no screenshots claimed'; exit 1; }
           sudo chmod a+rw /dev/kvm
-          sdkmanager --install 'emulator' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
           printf 'no\n' | avdmanager create avd -n ravnsouth-ci -k 'system-images;android-35;google_apis;x86_64' --force
           mkdir -p android-screenshots
           "$ANDROID_HOME/emulator/emulator" -avd ravnsouth-ci -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > /tmp/ravn-emulator.log 2>&1 &
           emu=$!
           trap 'adb emu kill >/dev/null 2>&1 || true; kill "$emu" 2>/dev/null || true' EXIT
-          timeout 300 adb wait-for-device
+          timeout 300 adb wait-for-device || { tail -n 80 /tmp/ravn-emulator.log; exit 1; }
           for i in $(seq 1 120); do
              [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]] && break
              sleep 3
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 || { tail -n 80 /tmp/ravn-emulator.log; exit 1; }
           adb shell wm size 1080x1920
           adb shell wm density 420
           adb shell input keyevent 82
           adb shell settings put system screen_off_timeout 2147483647
-          adb install mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          apk="$(find candidate -type f -name app-debug.apk)"
+          test -f "$apk"
+          adb install "$apk"
           adb shell am start -W -n com.ravnsouth.repbook/.MainActivity
           python3 - <<'PY'
           import re, subprocess, time, xml.etree.ElementTree as ET
