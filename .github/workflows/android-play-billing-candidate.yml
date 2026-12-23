@@ -40,7 +40,7 @@ jobs:
           node --check www/app.js
           npx cap sync android
           test ! -d ios
-          grep -F 'preflight.getBool("ready",false)' android/app/src/main/java/com/ravnsouth/repbook/RavnStoreBillingPlugin.java
+          grep -F 'preflight.optBoolean("ready",false)' android/app/src/main/java/com/ravnsouth/repbook/RavnStoreBillingPlugin.java
           grep -F 'Google Play payment verified' www/member-billing.js
           grep -F 'const web=false;' www/member-billing.js
       - name: Compile separate Android test APK and unsigned AAB
