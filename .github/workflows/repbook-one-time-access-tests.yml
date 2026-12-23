@@ -1,0 +1,33 @@
+name: Test Repbook one-time account access
+on:
+  push:
+    branches: [repbook/one-time-access]
+    paths: ['native-billing/repbook-access/**','.github/workflows/repbook-one-time-access-tests.yml']
+permissions:
+  contents: read
+jobs:
+  access-security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: ravn_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: 'v2.x'
+      - run: deno check native-billing/repbook-access/index.ts
+      - name: Verify one-time access, grandfathering, refunds and sandbox segregation
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U postgres -d ravn_test -f native-billing/repbook-access/access-db-test.sql
