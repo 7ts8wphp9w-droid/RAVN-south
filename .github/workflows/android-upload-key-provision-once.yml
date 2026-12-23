@@ -1,0 +1,90 @@
+name: Android only - one-time owner-authorized upload key provisioning
+on:
+  push:
+    branches: [android/internal-signing-build14]
+    paths: ['.github/android-upload-provision-request.txt']
+permissions: {}
+concurrency:
+  group: ravnsouth-android-upload-provision-once
+  cancel-in-progress: false
+jobs:
+  provision:
+    if: github.repository == '7ts8wphp9w-droid/Ravnsouth'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ secrets.RAVNSOUTH_ANDROID_PROVISION_ONCE }}
+    steps:
+      - name: Create new Android upload key and write only encrypted Actions secrets
+        shell: bash
+        run: |
+          set +x
+          set -Eeuo pipefail
+          umask 077
+          export LC_ALL=C
+          repo='7ts8wphp9w-droid/Ravnsouth'
+          owner='7ts8wphp9w-droid'
+          alias_name='ravnsouth-android-upload'
+          token_name='RAVNSOUTH_ANDROID_PROVISION_ONCE'
+          die() { printf '%s\n' "$*" >&2; exit 1; }
+          [[ -n "${GH_TOKEN:-}" ]] || die 'Temporary provisioning credential is missing. No changes made.'
+          [[ "$(gh api user --jq .login)" == "$owner" ]] || die 'Wrong token owner. No changes made.'
+          [[ "$(gh api "repos/$repo" --jq .id)" == '1412986775' ]] || die 'Repository ID mismatch. No changes made.'
+          names=(ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_KEYSTORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASSWORD ANDROID_UPLOAD_CERT_SHA256)
+          existing="$(gh secret list --repo "$repo" --json name --jq '.[].name')" || die 'Cannot securely list secret names. No changes made.'
+          for name in "${names[@]}"; do
+            if grep -Fxq "$name" <<< "$existing"; then
+              die "STOP: $name already exists. No credentials have been replaced."
+            fi
+          done
+          tmp="$(mktemp -d "$RUNNER_TEMP/ravnsouth-upload.XXXXXXXX")"
+          created=()
+          complete=0
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if [[ "$complete" != 1 && "${#created[@]}" -gt 0 ]]; then
+              echo 'Provisioning unsuccessful; removing only new incomplete entries created by this run.'
+              for n in "${created[@]}"; do
+                if ! gh secret delete "$n" --repo "$repo" >/dev/null 2>&1; then
+                  echo "Unable to confirm rollback of $n; follow-up audit required."
+                fi
+              done
+            fi
+            rm -rf -- "$tmp"
+            unset RAVNSOUTH_KS_PASSWORD GH_TOKEN
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          RAVNSOUTH_KS_PASSWORD="$(openssl rand -hex 32)"
+          export RAVNSOUTH_KS_PASSWORD
+          keytool -genkeypair -keystore "$tmp/upload.p12" -storetype PKCS12 \
+            -alias "$alias_name" -keyalg RSA -keysize 3072 -validity 10000 \
+            -dname 'CN=Ravnsouth Android Upload, O=Ravnsouth Ltd, C=GB' \
+            -storepass:env RAVNSOUTH_KS_PASSWORD -keypass:env RAVNSOUTH_KS_PASSWORD -noprompt
+          fingerprint="$(keytool -list -v -keystore "$tmp/upload.p12" -alias "$alias_name" \
+            -storepass:env RAVNSOUTH_KS_PASSWORD | awk '/SHA256:/{sub(/^.*SHA256: /,"");gsub(/[:[:space:]]/,"");print;exit}')"
+          [[ "$fingerprint" =~ ^[0-9A-F]{64}$ ]] || die 'Could not verify upload certificate fingerprint.'
+          put() {
+            local n="$1"
+            local now
+            now="$(gh secret list --repo "$repo" --json name --jq '.[].name')"
+            if grep -Fxq "$n" <<< "$now"; then die "STOP: $n appeared during provisioning. No replacement."; fi
+            gh secret set "$n" --repo "$repo"
+            created+=("$n")
+          }
+          # Call put with process substitution; keep the rollback list in the parent shell.
+          put ANDROID_UPLOAD_KEYSTORE_PASSWORD < <(printf '%s' "$RAVNSOUTH_KS_PASSWORD")
+          put ANDROID_UPLOAD_KEY_PASSWORD < <(printf '%s' "$RAVNSOUTH_KS_PASSWORD")
+          put ANDROID_UPLOAD_KEY_ALIAS < <(printf '%s' "$alias_name")
+          put ANDROID_UPLOAD_CERT_SHA256 < <(printf '%s' "$fingerprint")
+          put ANDROID_UPLOAD_KEYSTORE_BASE64 < <(base64 -w0 "$tmp/upload.p12")
+          existing="$(gh secret list --repo "$repo" --json name --jq '.[].name')"
+          for n in "${names[@]}"; do grep -Fxq "$n" <<< "$existing" || die "Expected secret missing: $n"; done
+          complete=1
+          echo 'All five Android upload signing secrets are present. No Apple or Google Play purchase credentials have been changed.'
+          printf 'Public upload certificate SHA-256: %s\n' "$fingerprint"
+          gh secret delete "$token_name" --repo "$repo" || die 'Signing credentials saved, but temporary token secret deletion failed.'
+          remaining="$(gh secret list --repo "$repo" --json name --jq '.[].name')"
+          if grep -Fxq "$token_name" <<< "$remaining"; then die 'Temporary token secret still present.'; fi
+          echo 'Temporary provisioning token secret removed. Owner must revoke the token itself in GitHub settings.'
