@@ -12,11 +12,12 @@ jobs:
     if: github.repository == '7ts8wphp9w-droid/Ravnsouth'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
-    env:
-      GH_TOKEN: ${{ secrets.RAVNSOUTH_ANDROID_PROVISION_ONCE }}
     steps:
       - name: Create new Android upload key and write only encrypted Actions secrets
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RAVNSOUTH_ANDROID_PROVISION_ONCE }}
+          PROVISION_TOKEN_PRESENT: ${{ secrets.RAVNSOUTH_ANDROID_PROVISION_ONCE != '' }}
         run: |
           set +x
           set -Eeuo pipefail
@@ -27,6 +28,7 @@ jobs:
           alias_name='ravnsouth-android-upload'
           token_name='RAVNSOUTH_ANDROID_PROVISION_ONCE'
           die() { printf '%s\n' "$*" >&2; exit 1; }
+          printf 'Provisioning secret supplied by GitHub: %s\n' "$PROVISION_TOKEN_PRESENT"
           [[ -n "${GH_TOKEN:-}" ]] || die 'Temporary provisioning credential is missing. No changes made.'
           [[ "$(gh api user --jq .login)" == "$owner" ]] || die 'Wrong token owner. No changes made.'
           [[ "$(gh api "repos/$repo" --jq .id)" == '1412986775' ]] || die 'Repository ID mismatch. No changes made.'
