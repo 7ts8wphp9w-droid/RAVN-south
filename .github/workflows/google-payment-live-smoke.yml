@@ -1,0 +1,36 @@
+name: Verify live Ravnsouth payment services
+on:
+  push:
+    branches: [android/play-billing-build12]
+    paths: ['.github/workflows/google-payment-live-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  production-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check service readiness without real charges
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+          base='https://boalacuzelujpifbbptm.supabase.co/functions/v1/'
+          def request(path,data=None):
+              req=urllib.request.Request(base+path,data=json.dumps(data).encode() if data is not None else None,headers={'Content-Type':'application/json'},method='POST' if data is not None else 'GET')
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as r:return r.status,json.loads(r.read())
+              except urllib.error.HTTPError as e:return e.code,{}
+          code,stripe=request('stripe-member-webhook')
+          assert code==200 and stripe.get('billingReady') is True
+          print('Stripe existing live billing endpoint ready')
+          for provider,service in [('apple','ravnsouth-apple-subscriptions'),('google','ravnsouth-google-play-subscriptions')]:
+              path=provider+'-member-billing'
+              code,status=request(path)
+              assert code==200 and status.get('service')==service
+              print(provider+' configured:',status.get('configured'),'production enabled:',status.get('productionEnabled'),'sandbox enabled:',status.get('sandboxEnabled'))
+              assert status.get('productionEnabled') is False
+              assert request(path,{'action':'verify','environment':'production'})[0]==401
+          assert request('google-member-billing',{'message':{'data':'dGVzdA=='}})[0]==401
+          assert request('member-billing',{'action':'status'})[0] in (401,403)
+          print('Unauthenticated payment claims and fake Google notifications denied')
+          PY
