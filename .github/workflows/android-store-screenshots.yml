@@ -1,0 +1,107 @@
+name: Ravnsouth Android emulator screenshot and smoke test (not for launch)
+on:
+  push:
+    branches: ['android/store-screenshots-build14']
+permissions:
+  contents: read
+jobs:
+  android-screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test Android purchase verification modules
+        run: node --test native-billing/google-play-service/*.test.ts
+      - name: Build exact Android preview (no iOS, no signing secrets)
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install Pillow==13.0.0
+          npm ci
+          python stage-web.py
+          npx cap add android
+          python prepare-store-billing.py
+          node --check www/member-billing.js
+          node --check www/app.js
+          npx cap sync android
+          test ! -d ios
+          grep -F 'versionCode 14' android/app/build.gradle
+          grep -F 'const web=false;' www/member-billing.js
+          cd android
+          ./gradlew --no-daemon :app:assembleDebug
+      - name: Capture real Android screens on an official SDK emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm || { echo 'Hardware acceleration unavailable; no screenshots claimed'; exit 1; }
+          sudo chmod a+rw /dev/kvm
+          sdkmanager --install 'emulator' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | avdmanager create avd -n ravnsouth-ci -k 'system-images;android-35;google_apis;x86_64' --force
+          mkdir -p android-screenshots
+          "$ANDROID_HOME/emulator/emulator" -avd ravnsouth-ci -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > /tmp/ravn-emulator.log 2>&1 &
+          emu=$!
+          trap 'adb emu kill >/dev/null 2>&1 || true; kill "$emu" 2>/dev/null || true' EXIT
+          timeout 300 adb wait-for-device
+          for i in $(seq 1 120); do
+             [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]] && break
+             sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell wm size 1080x1920
+          adb shell wm density 420
+          adb shell input keyevent 82
+          adb shell settings put system screen_off_timeout 2147483647
+          adb install mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          adb shell am start -W -n com.ravnsouth.repbook/.MainActivity
+          python3 - <<'PY'
+          import re, subprocess, time, xml.etree.ElementTree as ET
+          from pathlib import Path
+          def adb(*args):
+              return subprocess.check_output(['adb', *args])
+          def node_in_ui(label):
+              for _ in range(25):
+                  try:
+                      adb('shell','uiautomator','dump','/sdcard/ravn-ui.xml')
+                      tree=ET.fromstring(adb('shell','cat','/sdcard/ravn-ui.xml'))
+                      for node in tree.iter('node'):
+                          labels=(node.get('text','').strip(),node.get('content-desc','').strip())
+                          if any(label.casefold()==v.casefold() for v in labels):
+                              return node
+                  except (subprocess.CalledProcessError,ET.ParseError):
+                      pass
+                  time.sleep(2)
+              raise RuntimeError('Expected screen element missing: '+label)
+          def capture(name):
+              time.sleep(1)
+              png=adb('exec-out','screencap','-p')
+              assert png[:8]==b'\x89PNG\r\n\x1a\n'
+              assert int.from_bytes(png[16:20],'big')==1080 and int.from_bytes(png[20:24],'big')==1920
+              Path('android-screenshots',name).write_bytes(png)
+          def tap(node):
+              x1,y1,x2,y2=map(int,re.findall(r'\d+',node.get('bounds','')))
+              adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+          # No accounts, production data, credentials, purchased features or fake UI.
+          signup=node_in_ui('Sign up free')
+          capture('01-welcome.png')
+          tap(signup)
+          node_in_ui('Create free account')
+          capture('02-create-account.png')
+          PY
+      - name: Save verified Android screenshots (preview only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravnsouth-Android-build14-real-emulator-screenshots-preview
+          path: android-screenshots/*.png
+          if-no-files-found: error
+          retention-days: 7
