@@ -1,0 +1,32 @@
+--- member-billing/index.ts
++++ member-billing/index.ts
+@@ -49,15 +49,21 @@
+  if(env('RAVN_NATIVE_MEMBER_ACCESS_READY')!=='true')return {};
+  let known=await rpc('ravn_native_store_access',{p_member:uid});
+  if(known.fresh===true)return known;
+- const apple=await rpc('ravn_native_store_refs',{p_member:uid,p_provider:'apple',p_environment:'production'});
+- // Google will use a separate verifier when its own catalogue and credentials are ready.
+- if(Array.isArray(apple)&&apple.length){
+-   try{
+-     const refresh=await fetch(db+'/functions/v1/apple-member-billing',{method:'POST',headers:{Authorization:token,apikey:env('SUPABASE_ANON_KEY'),'Content-Type':'application/json'},body:JSON.stringify({action:'status',environment:'production'}),signal:AbortSignal.timeout(30000)});
+-     if(!refresh.ok||!(await refresh.json()).ready)throw Error('Native status unavailable');
+-     known=await rpc('ravn_native_store_access',{p_member:uid});
+-   }catch{return {...known,fresh:false,unavailable:true}}
++ let managedProvider='';
++ for(const provider of ['apple','google']){
++   const refs=await rpc('ravn_native_store_refs',{p_member:uid,p_provider:provider,p_environment:'production'});
++   if(Array.isArray(refs)&&refs.length){
++     try{
++       const refresh=await fetch(db+'/functions/v1/'+provider+'-member-billing',{method:'POST',headers:{Authorization:token,apikey:env('SUPABASE_ANON_KEY'),'Content-Type':'application/json'},body:JSON.stringify({action:'status',environment:'production'}),signal:AbortSignal.timeout(30000)});
++       if(!refresh.ok)throw Error('Native status unavailable');
++       const status=await refresh.json();
++       if(status.ready!==true)throw Error('Native status unavailable');
++       if(status.managed===true)managedProvider=provider;
++       known=await rpc('ravn_native_store_access',{p_member:uid});
++     }catch{return {...known,provider:known.provider||provider,fresh:false,unavailable:true}}
++   }
+  }
++ if(!known.provider&&managedProvider)return {provider:managedProvider,fresh:false};
+  return known;
+ }
+ function paid(sub:any,customer:string){
