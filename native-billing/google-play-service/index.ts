@@ -4,13 +4,15 @@ import { createRemoteJWKSet,jwtVerify } from 'npm:jose@6.1.0';
 import { createPublisher,reconcile } from './publisher.ts';
 import { hash,products,purchaseToken,uuid,packageName } from './verification.ts';
 import { keyFromSecret,encryptToken,decryptToken } from './token-crypto.ts';
+import { validCatalogue } from './catalogue.ts';
 type Environment='production'|'sandbox';
 const env=(name:string)=>Deno.env.get(name)?.trim()||'';
 const base=env('SUPABASE_URL'),service=env('SUPABASE_SERVICE_ROLE_KEY'),anon=env('SUPABASE_ANON_KEY');
 const email=env('GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL'),key=env('GOOGLE_PLAY_SERVICE_ACCOUNT_PRIVATE_KEY'),cipherSecret=env('GOOGLE_PLAY_TOKEN_ENCRYPTION_KEY');
 const audience=env('GOOGLE_PLAY_RTDN_AUDIENCE'),pushAccount=env('GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT');
 const configured=!!(email&&key.includes('-----BEGIN PRIVATE KEY-----')&&cipherSecret&&audience&&pushAccount);
-const enabled=(e:Environment)=>configured&&(e==='production'?env('GOOGLE_PLAY_BILLING_ENABLED')==='true'&&env('RAVN_NATIVE_MEMBER_ACCESS_READY')==='true':env('GOOGLE_PLAY_SANDBOX_ENABLED')==='true');
+const testMembers=new Set(env('GOOGLE_PLAY_TEST_MEMBER_IDS').split(',').filter(x=>uuid.test(x.trim())).map(x=>x.trim().toLowerCase()));
+const enabled=(e:Environment)=>configured&&(e==='production'?env('GOOGLE_PLAY_BILLING_ENABLED')==='true'&&env('RAVN_NATIVE_MEMBER_ACCESS_READY')==='true':env('GOOGLE_PLAY_SANDBOX_ENABLED')==='true'&&testMembers.size>0);
 const origins=new Set(['https://ravnsouth.com','https://www.ravnsouth.com','https://localhost','capacitor://localhost']);
 const jwks=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'),{timeoutDuration:7000});
 let client:ReturnType<typeof createPublisher>|undefined;
@@ -114,9 +116,13 @@ Deno.serve(async req=>{
     const member=await memberFrom(req);
     if(!member)return reply({},401);
     const e:Environment=body.environment==='sandbox'?'sandbox':'production';
+    if(e==='sandbox'&&!testMembers.has(member.toLowerCase()))return reply({ready:false,issue:'not_test_member'},403);
     if(body.action==='preflight'){
       if(!enabled(e))return reply({ready:false});
       if(typeof body.productId!=='string'||!Object.hasOwn(products,body.productId))return reply({},400);
+      await keyFromSecret(cipherSecret);
+      client??=createPublisher(email,key);
+      if(!validCatalogue(await client.product(body.productId),body.productId))return reply({ready:false,issue:'catalogue_not_verified'});
       if((await current(member,e)).managed)return reply({ready:false,issue:'already_subscribed'});
       if(e==='production'){
         const stripe=await rpc('ravn_billing_member',{uid:member}),native=await rpc('ravn_native_store_access',{p_member:member});
