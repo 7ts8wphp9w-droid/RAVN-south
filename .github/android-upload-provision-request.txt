@@ -5,3 +5,5 @@ Recheck after owner confirmed the saved Actions secret exists.
 Test step-scoped loading after the owner verified the repository secret.
 
 Owner confirmed updated secret value on GitHub at 22:05 GMT.
+
+Owner confirmed new repository secret saved on 24 December (05:04 GMT); perform one-time signing provisioning on a fresh push.
