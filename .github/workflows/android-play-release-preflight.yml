@@ -95,3 +95,5 @@ jobs:
           if-no-files-found: error
 
 # Recheck owner-provisioned Android upload signing secrets; internal test only.
+
+# Verify newly provisioned upload certificate and create signed internal testing candidate.
