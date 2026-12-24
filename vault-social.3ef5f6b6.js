@@ -1089,11 +1089,15 @@ function sharedMediaView(route){
 // connected-member rows unless a search is active. The source list respects profile RLS.
 const PEOPLE_PAGE=40;
 let peopleQuery='', peopleLimit=PEOPLE_PAGE, peopleOwner=null, presenceRead=0, peopleSearchTimer;
+function hasOwnerDirectory(){
+ // This overview is returned only for the authenticated site owner by the server.
+ return Boolean(community.identity()&&community.ownerOverview());
+}
 function directoryMatches(){
- const me=community.identity(), follows=new Set(data.following);
+ const me=community.identity(), follows=new Set(data.following), owner=hasOwnerDirectory();
  for(const relation of allFollows)if(relation.followed_id===me)follows.add(relation.follower_id);
  const query=peopleQuery.trim().replace(/^@/,'').trim().toLocaleLowerCase();
- return people.filter(p=>query ? p.name.toLocaleLowerCase().includes(query) : follows.has(p.id))
+ return people.filter(p=>query ? p.name.toLocaleLowerCase().includes(query) : owner||follows.has(p.id))
   .sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
 }
 function directoryRow(p){
@@ -1111,7 +1115,7 @@ function directoryRow(p){
 }
 function directoryResults(){
  const matches=directoryMatches();
- const empty=peopleQuery.trim()?'No members found.':'No followers or following yet. Search to find new people.';
+ const empty=peopleQuery.trim()||hasOwnerDirectory()?'No members found.':'No followers or following yet. Search to find new people.';
  return `<ul class="rep-people-list" aria-label="Members">${matches.slice(0,peopleLimit).map(directoryRow).join('')}</ul>
  ${matches.length?'':`<p class="mini rep-people-empty">${empty}</p>`}
  ${matches.length>peopleLimit?'<button type="button" class="btn-outline rep-people-more" data-people-more>Show more</button>':''}`;
@@ -1119,7 +1123,7 @@ function directoryResults(){
 function members(){
  const me=community.identity();
  if(peopleOwner!==me){peopleOwner=me;peopleQuery='';peopleLimit=PEOPLE_PAGE}
- return wrap(`<section class="rep-people-directory"><h2>FIND YOUR PEOPLE</h2><p>Follow each other to see badges and trophies on your profiles.</p>
+ return wrap(`<section class="rep-people-directory"><h2>FIND YOUR PEOPLE</h2><p>${hasOwnerDirectory()?'Owner view — see all discoverable member profiles without following.':'Follow each other to see badges and trophies on your profiles.'}</p>
   <label class="rep-people-search">${icon('search')}<input id="rep-people-search" type="search" aria-label="Search members" placeholder="Search members…" maxlength="80" autocomplete="off" value="${esc(peopleQuery)}"></label>
   <div id="rep-people-results">${directoryResults()}</div></section>`);
 }
