@@ -23,3 +23,19 @@ body {box-sizing:border-box;padding-top:var(--ravn-safe-top);padding-bottom:var(
  .topinner>.brand {min-width:0;flex:1}
  .topactions {min-width:0;flex-wrap:wrap}
 }
+
+/* A non-interactive, safe-area-aware pull-to-refresh status bubble. */
+.ios-pull-indicator {
+ position:fixed;z-index:1000;top:calc(var(--ravn-safe-top) + 10px);left:50%;transform:translateX(-50%);
+ display:flex;align-items:center;gap:9px;max-width:calc(100% - var(--ravn-safe-left) - var(--ravn-safe-right) - 28px);
+ padding:8px 16px;min-height:36px;border:1px solid #a58bb5;border-radius:24px;
+ background:#261c30f5;color:#f3e9fa;box-shadow:0 3px 14px #0006;pointer-events:none;
+ font-size:13px;text-align:center;
+}
+.ios-pull-indicator[hidden]{display:none}
+.ios-pull-indicator b{font-weight:600}
+.ios-pull-indicator span{width:14px;height:14px;flex:none;border:2px solid #bba3cb;border-top-color:transparent;border-radius:50%}
+.ios-pull-indicator[data-state=loading] span{animation:ios-refresh-spin .75s linear infinite}
+.ios-pull-indicator[data-state=done] span{border-color:#bba3cb;background:#bba3cb}
+@keyframes ios-refresh-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ios-pull-indicator[data-state=loading] span{animation:none}}
