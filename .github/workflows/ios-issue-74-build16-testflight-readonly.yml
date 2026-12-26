@@ -1,0 +1,73 @@
+name: Ravnsouth iOS 1.0.8 build 16 — read-only internal TestFlight status
+on:
+  push:
+    branches: [ios/issue-74-build16-testflight-readonly]
+    paths: ['.github/workflows/ios-issue-74-build16-testflight-readonly.yml']
+permissions:
+  contents: read
+jobs:
+  testflight-status:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet PyJWT cryptography
+      - name: GET exact build 16 processing, exemption and private internal availability
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          python - <<'PY'
+          import json,os,time,urllib.parse,urllib.request,urllib.error,re,jwt
+          def enum(v):
+              return v if isinstance(v,str) and re.fullmatch(r'[A-Z0-9_]{1,80}',v) else 'UNKNOWN'
+          def main():
+              now=int(time.time())
+              token=jwt.encode({'iss':os.environ['ASC_ISSUER_ID'],'iat':now,'exp':now+300,'aud':'appstoreconnect-v1'},os.environ['ASC_KEY'],algorithm='ES256',headers={'kid':os.environ['ASC_KEY_ID']})
+              params={'filter[app]':'6849974393','filter[version]':'16','filter[preReleaseVersion.version]':'1.0.8','filter[preReleaseVersion.platform]':'IOS','include':'preReleaseVersion,buildBetaDetail,betaGroups,appStoreVersion','fields[builds]':'version,processingState,expired,usesNonExemptEncryption,preReleaseVersion,buildBetaDetail,betaGroups,appStoreVersion','fields[preReleaseVersions]':'version,platform','fields[buildBetaDetails]':'internalBuildState,externalBuildState','fields[betaGroups]':'isInternalGroup,hasAccessToAllBuilds','fields[appStoreVersions]':'versionString,appVersionState','limit':'10','limit[betaGroups]':'50'}
+              for i in range(6):
+                  req=urllib.request.Request('https://api.appstoreconnect.apple.com/v1/builds?'+urllib.parse.urlencode(params),method='GET',headers={'Authorization':'Bearer '+token})
+                  with urllib.request.urlopen(req,timeout=30) as response: result=json.load(response)
+                  rows=result.get('data',[])
+                  print('Exact iOS 1.0.8 build 16 count:',len(rows),flush=True)
+                  if len(rows)==1:
+                      row=rows[0]; a=row['attributes']; rel=row.get('relationships',{})
+                      included={(x['type'],x['id']):x.get('attributes',{}) for x in result.get('included',[])}
+                      def resolve(key):
+                          r=rel.get(key,{}).get('data')
+                          return included.get((r['type'],r['id']),{}) if isinstance(r,dict) else {}
+                      v=resolve('preReleaseVersion')
+                      exact=a.get('version')=='16' and v.get('version')=='1.0.8' and v.get('platform')=='IOS'
+                      if not exact: raise ValueError('Unexpected build')
+                      print('Exact candidate verified:',exact,flush=True)
+                      print('Apple processing state:',enum(a.get('processingState')),flush=True)
+                      print('Expired:',a.get('expired') is True,flush=True)
+                      print('Non-exempt encryption:', 'FALSE' if a.get('usesNonExemptEncryption') is False else 'TRUE' if a.get('usesNonExemptEncryption') is True else 'UNSET',flush=True)
+                      bd=resolve('buildBetaDetail')
+                      state=enum(bd.get('internalBuildState'))
+                      print('Internal TestFlight state:',state,flush=True)
+                      print('External TestFlight state:',enum(bd.get('externalBuildState')),flush=True)
+                      refs=rel.get('betaGroups',{}).get('data')
+                      groups=[included.get((g['type'],g['id']),{}) for g in refs] if isinstance(refs,list) else []
+                      private=sum(g.get('isInternalGroup') is True for g in groups)
+                      print('Associated internal TestFlight group count:',private,flush=True)
+                      print('Associated TestFlight group count:',len(groups),flush=True)
+                      link=rel.get('appStoreVersion',{})
+                      print('App Store version linked:',('yes' if link['data'] else 'no') if 'data' in link else 'unknown',flush=True)
+                      if a.get('processingState')=='VALID' and a.get('expired') is False and a.get('usesNonExemptEncryption') is False and state=='IN_BETA_TESTING' and private>0:
+                          print('Internal TestFlight availability confirmed by Apple; actual iPhone installation still unverified.',flush=True)
+                          break
+                  if i<5: time.sleep(10)
+              else: print('Internal TestFlight availability not yet confirmed.',flush=True)
+              print('Read only; no Apple settings or reviews changed.',flush=True)
+          try: main()
+          except urllib.error.HTTPError as e:
+              print('Apple API GET failed with HTTP',e.code)
+              raise SystemExit(1)
+          except Exception as e:
+              print('Status check failed:',type(e).__name__)
+              raise SystemExit(1)
+          PY
