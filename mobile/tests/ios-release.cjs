@@ -89,6 +89,46 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>testCalls.prepare),1,'duplicate auth events must not initialise twice');
   assert.equal(await page.evaluate(()=>testCalls.profileWrites),0,'existing profile must not be overwritten');
   assert.deepEqual(await page.evaluate(()=>s.goals),['Preserve this test goal']);
+  // Real-device report from build 15: the relative header was offset twice,
+  // leaving the page-back circle behind the banner. Verify geometry AND hit
+  // testing before clicking; a Playwright click alone might scroll it into view.
+  async function assertSharedBack(route, insets){
+    await page.evaluate(({top,bottom,left,right,route})=>{
+      for(const [edge,value] of Object.entries({top,bottom,left,right})){
+        document.documentElement.style.setProperty('--safe-area-inset-'+edge,value+'px');
+      }
+      navto('/home');
+      navto(route);
+    },{...insets,route});
+    const back=page.locator('main.page > .page-return > [data-site-back]');
+    await back.waitFor({state:'visible'});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    const geometry=await back.evaluate((el,top)=>{
+      const h=document.querySelector('#app > .topbar');
+      const a=el.getBoundingClientRect(),b=h.getBoundingClientRect();
+      const hit=(x,y)=>{const e=document.elementFromPoint(x,y);return !!e&&el.contains(e)};
+      return {headerTop:b.top,headerBottom:b.bottom,backTop:a.top,backBottom:a.bottom,
+        width:a.width,height:a.height,left:a.left,right:a.right,
+        hitCenter:hit(a.x+a.width/2,a.y+a.height/2),
+        hitUpper:hit(a.x+a.width/2,a.y+6),hitLower:hit(a.x+a.width/2,a.bottom-6),
+        viewportWidth:innerWidth,viewportHeight:innerHeight,expectedTop:top};
+    },insets.top);
+    assert.ok(Math.abs(geometry.headerTop-insets.top)<=1,route+' header must start at the safe-area boundary exactly once: '+JSON.stringify(geometry));
+    assert.ok(geometry.backTop>=geometry.headerBottom-1,route+' back button overlaps header: '+JSON.stringify(geometry));
+    assert.ok(geometry.width>=44&&geometry.height>=44,route+' back target too small');
+    assert.ok(geometry.left>=insets.left-1&&geometry.right<=geometry.viewportWidth-insets.right+1&&geometry.backBottom<=geometry.viewportHeight-insets.bottom+1,route+' back control outside safe area');
+    assert.ok(geometry.hitCenter&&geometry.hitUpper&&geometry.hitLower,route+' back target occluded: '+JSON.stringify(geometry));
+    await back.click();
+    await page.waitForURL('**/#/home');
+  }
+  const portraitRoutes=['/nutrition','/ai-coaching','/fitness-programmes','/membership','/journal','/settings','/mentality','/nutrition/snacks','/nutrition/shopping','/nutrition/rotation','/nutrition/plan/pescatarian/bulking/1'];
+  for(const [width,height,top,bottom,left,right] of [[320,568,20,0,0,0],[390,844,59,34,0,0],[430,932,62,34,0,0],[844,390,0,21,47,47],[834,1194,24,20,0,0]]){
+    await page.setViewportSize({width,height});
+    for(const route of portraitRoutes)await assertSharedBack(route,{top,bottom,left,right});
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>{for(const [edge,value] of Object.entries({top:59,bottom:34,left:0,right:0}))document.documentElement.style.setProperty('--safe-area-inset-'+edge,value+'px')});
+  console.log('PASS: shared banner and back hit targets on nutrition, AI coaching and other pages at five iPhone/iPad layouts, including landscape.');
   // Visit home and click the latest Journal CTA, then visit coach pages.
   await page.evaluate(()=>navto('/home'));
   await page.locator('a.home-journal-cta').click();
