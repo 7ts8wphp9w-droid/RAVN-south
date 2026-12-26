@@ -52,19 +52,14 @@ jobs:
               except urllib.error.HTTPError as e:
                   report['errors'].append({'endpoint':parts.path,'status':e.code})
                   return None
-          def create_premium_availability(sid):
-              assert sid=='6849991879'
-              body={'data':{'type':'subscriptionPlanAvailabilities','attributes':{'planType':'UPFRONT','availableInNewTerritories':False},'relationships':{'subscription':{'data':{'type':'subscriptions','id':sid}},'availableTerritories':{'data':[{'type':'territories','id':'GBR'}]}}}}
-              req=urllib.request.Request(host+'/v1/subscriptionPlanAvailabilities',headers={'Authorization':'Bearer '+token,'Content-Type':'application/json','Accept':'application/json'},data=json.dumps(body).encode(),method='POST')
+          def change_draft(method,path,body):
+              assert (method,path)==('POST','/v1/appStoreVersions') or (method=='PATCH' and path=='/v1/appStoreVersions/'+report['newDraftId']+'/relationships/build')
+              req=urllib.request.Request(host+path,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json','Accept':'application/json'},data=json.dumps(body).encode(),method=method)
               try:
                   with opener.open(req,timeout=25) as res:
-                      result=json.load(res)
-                      report['premiumAvailabilityWrite']={'status':res.status,'id':result['data']['id']}
+                      return {'status':res.status,'data':json.load(res).get('data') if res.status!=204 else None}
               except urllib.error.HTTPError as e:
-                  report['premiumAvailabilityWrite']={'status':e.code}
-          def plans(sid):
-              rows,_,ok=collection('/v1/subscriptions/'+sid+'/planAvailabilities',{'include':'availableTerritories','limit':'50'})
-              return {'complete':ok,'plans':[{'id':p['id'],'planType':p.get('attributes',{}).get('planType'),'availableInNewTerritories':p.get('attributes',{}).get('availableInNewTerritories'),'territories':[t['id'] for t in (p.get('relationships',{}).get('availableTerritories',{}).get('data') or [])]} for p in rows]}
+                  return {'status':e.code}
           def collection(path,query=None):
               result=[]; included=[]; nxt=path
               while nxt:
@@ -160,25 +155,31 @@ jobs:
                                       terr,_,complete=collection('/v1/subscriptionAvailabilities/'+av['data']['id']+'/availableTerritories',{'limit':'200'})
                                       row['territories']=[t['id'] for t in terr]
                                       row['territoriesComplete']=complete
-                                  row['planAvailabilities']=plans(item['id'])
                                   report['subscriptions'].append(row)
-                          expected={'6850850300':('both','7.99'),'6850850130':('jack','4.99'),'6850850368':('jill','4.99'),'6849991879':('premium','19.99'),'6850849763':('programmes','9.99')}
-                          rows={r['id']:r for r in report['subscriptions']}
-                          if app!='6849974393' or not report['subscriptionsComplete'] or set(rows)!=set(expected):
-                              report['premiumAction']='guard_failed_app_or_products'
-                          elif not all(r['productId']=='com.ravnsouth.'+expected[k][0]+'.monthly' and r['state']=='MISSING_METADATA' and r['subscriptionPeriod']=='ONE_MONTH' and r['ukPrices']['complete'] and r['ukPrices']['prices']==[{'startDate':None,'endDate':None,'customerPrice':expected[k][1]}] for k,r in rows.items()):
-                              report['premiumAction']='guard_failed_product_details'
-                          elif not all(r['availabilityConfigured'] and r['territoriesComplete'] and r['territories']==['GBR'] and r['availableInNewTerritories'] is False and r['planAvailabilities']['complete'] and len(r['planAvailabilities']['plans'])==1 and r['planAvailabilities']['plans'][0]['planType']=='UPFRONT' and r['planAvailabilities']['plans'][0]['availableInNewTerritories'] is False and r['planAvailabilities']['plans'][0]['territories']==['GBR'] for k,r in rows.items() if k!='6849991879'):
-                              report['premiumAction']='guard_failed_other_plans'
+                          # Prepare a new version draft ONLY; never submit or release.
+                          before=report.get('iosVersions',[])
+                          target=[b for b in report['builds'] if b['id']=='88141020-fe50-421e-acad-764d1e57616c' and b['version']=='14' and b['marketingVersion']=='1.0.4' and b['processingState']=='VALID' and b['expired'] is False]
+                          if app!='6849974393' or not report['iosVersionsComplete'] or len(before)!=1 or before[0]['versionString']!='1.0.2' or before[0]['appVersionState']!='READY_FOR_DISTRIBUTION' or before[0]['build']['version']!='11' or len(target)!=1 or any(b['uploadedDate']>target[0]['uploadedDate'] for b in report['builds']):
+                              report['draftAction']='guard_failed'
                           else:
-                              p=rows['6849991879']
-                              if p['planAvailabilities']['complete'] and not p['planAvailabilities']['plans'] and not p['availabilityConfigured'] and any(e['endpoint']=='/v1/subscriptions/6849991879/subscriptionAvailability' and e['status']==404 for e in report['errors']):
-                                  create_premium_availability('6849991879')
-                                  report['premiumAction']='attempted'
-                                  report['premiumAfter']=plans('6849991879')
-                                  report['premiumUKPricesAfter']=prices('/v1/subscriptions/6849991879/prices','subscriptionPricePoint')
+                              current=get('/v1/appStoreVersions/'+before[0]['id'])
+                              if not current or not current.get('data'):
+                                  report['draftAction']='current_version_unavailable'
                               else:
-                                  report['premiumAction']='guard_existing_or_unknown_availability'
+                                  attrs={'platform':'IOS','versionString':'1.0.4','releaseType':'MANUAL'}
+                                  copyright=current['data'].get('attributes',{}).get('copyright')
+                                  if copyright: attrs['copyright']=copyright
+                                  created=change_draft('POST','/v1/appStoreVersions',{'data':{'type':'appStoreVersions','attributes':attrs,'relationships':{'app':{'data':{'type':'apps','id':app}}}}})
+                                  report['draftCreateStatus']=created['status']
+                                  if created.get('data'):
+                                      d=created['data']; report['newDraftId']=d['id']; report['draftCreated']=record(d,['versionString','appVersionState','releaseType'])
+                                      if d.get('attributes',{}).get('versionString')=='1.0.4' and d['attributes'].get('appVersionState')=='PREPARE_FOR_SUBMISSION':
+                                          attached=change_draft('PATCH','/v1/appStoreVersions/'+d['id']+'/relationships/build',{'data':{'type':'builds','id':target[0]['id']}})
+                                          report['draftAttachStatus']=attached['status']
+                                          check=get('/v1/appStoreVersions/'+d['id']+'/build')
+                                          report['newDraftBuild']=record(check['data'],['version','processingState']) if check and check.get('data') else None
+                                      old=get('/v1/appStoreVersions/'+before[0]['id'])
+                                      report['originalVersionAfter']=record(old['data'],['versionString','appVersionState']) if old and old.get('data') else None
               except Exception as e:
                   report['status']='audit_error'
                   report['errorType']=type(e).__name__
