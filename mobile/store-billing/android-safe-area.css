@@ -1,0 +1,41 @@
+/* Android only: viewport-fit=cover and a dark, safe-area-aware content surface. */
+:root {
+ --ravn-safe-top:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));
+ --ravn-safe-bottom:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px));
+ --ravn-safe-left:max(env(safe-area-inset-left,0px),var(--safe-area-inset-left,0px));
+ --ravn-safe-right:max(env(safe-area-inset-right,0px),var(--safe-area-inset-right,0px));
+}
+html {background:#0d0a10}
+body {box-sizing:border-box;padding-top:var(--ravn-safe-top);padding-bottom:var(--ravn-safe-bottom);padding-left:var(--ravn-safe-left);padding-right:var(--ravn-safe-right);min-height:100dvh}
+/* Body padding already reserves the native safe area. A relative top offset
+   moves the banner over the next in-flow control without reserving any space. */
+.topbar {position:relative;top:auto}
+.coach-room {height:calc(100dvh - var(--ravn-safe-top) - var(--ravn-safe-bottom))}
+.coach-room .coach-photo .android-coach-back {display:grid;place-items:center;width:48px;height:48px;left:8px;top:8px;z-index:5;background:#251c2def;border:1px solid #b39ac4;border-radius:50%;color:#f3e9fa;box-shadow:inset 0 1px 4px #c7afdd44}
+.android-coach-back svg {width:26px;height:26px;pointer-events:none}
+.coach-compose {padding-bottom:14px}
+.repbook-social .vs-nav.rep-dock {bottom:calc(10px + var(--ravn-safe-bottom));left:calc(12px + var(--ravn-safe-left));right:calc(12px + var(--ravn-safe-right))}
+.arena-active .vs-dialog.rep-editor,#vs-dialog.story-player.reel-player[open] {top:var(--ravn-safe-top);bottom:var(--ravn-safe-bottom);height:calc(100dvh - var(--ravn-safe-top) - var(--ravn-safe-bottom))}
+.android-notification-settings {margin:14px 0}
+.android-notification-settings button {margin:4px 4px 4px 0;min-height:44px}
+@media(max-width:440px) {
+ .topinner,.rep-header,.rep-header-actions {min-width:0;flex-wrap:wrap}
+ .topinner>.brand {min-width:0;flex:1}
+ .topactions {min-width:0;flex-wrap:wrap}
+}
+
+/* A non-interactive, safe-area-aware pull-to-refresh status bubble. */
+.android-pull-indicator {
+ position:fixed;z-index:1000;top:calc(var(--ravn-safe-top) + 10px);left:50%;transform:translateX(-50%);
+ display:flex;align-items:center;gap:9px;max-width:calc(100% - var(--ravn-safe-left) - var(--ravn-safe-right) - 28px);
+ padding:8px 16px;min-height:36px;border:1px solid #a58bb5;border-radius:24px;
+ background:#261c30f5;color:#f3e9fa;box-shadow:0 3px 14px #0006;pointer-events:none;
+ font-size:13px;text-align:center;
+}
+.android-pull-indicator[hidden]{display:none}
+.android-pull-indicator b{font-weight:600}
+.android-pull-indicator span{width:14px;height:14px;flex:none;border:2px solid #bba3cb;border-top-color:transparent;border-radius:50%}
+.android-pull-indicator[data-state=loading] span{animation:android-refresh-spin .75s linear infinite}
+.android-pull-indicator[data-state=done] span{border-color:#bba3cb;background:#bba3cb}
+@keyframes android-refresh-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.android-pull-indicator[data-state=loading] span{animation:none}}

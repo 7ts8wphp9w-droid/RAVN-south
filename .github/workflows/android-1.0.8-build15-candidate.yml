@@ -1,0 +1,156 @@
+name: Ravnsouth Android 1.0.8 build 15 — regression and internal test candidate
+on:
+  push:
+    branches: [android/1.0.8-build15]
+    paths: ['mobile/**','native-billing/google-play-service/**','.github/workflows/android-1.0.8-build15-candidate.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ravnsouth-android-1.0.8-build15
+  cancel-in-progress: true
+jobs:
+  android-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Test purchase binding and safe acknowledgement
+        run: node --test native-billing/google-play-service/*.test.ts
+      - name: Prepare Android only
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install Pillow==13.0.0
+          npm ci
+          python stage-web.py
+          npx cap add android
+          python prepare-store-billing.py
+          for script in www/*.js; do node --check "$script"; done
+          node tests/android-unit.cjs
+          git show 07b771f0f34c364fc4f8c75e5f86882325cc6984:tests/gateway-verification-unit.cjs > "$RUNNER_TEMP/gateway-test.cjs"
+          (cd www && node "$RUNNER_TEMP/gateway-test.cjs")
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+          node tests/android-release.cjs
+          npx cap sync android
+          test ! -d ios
+          grep -F 'preflight.optBoolean("ready",false)' android/app/src/main/java/com/ravnsouth/repbook/RavnStoreBillingPlugin.java
+          grep -F 'Google Play payment verified' www/member-billing.js
+          grep -F 'const web=false;' www/member-billing.js
+          grep -F 'versionCode 15' android/app/build.gradle
+          grep -F 'versionName "1.0.8"' android/app/build.gradle
+          grep -F 'android.permission.POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml
+          grep -F 'registerPlugin(RavnNotificationsPlugin.class)' android/app/src/main/java/com/ravnsouth/repbook/MainActivity.java
+          for asset in member-billing.js android-notifications.js android-safe-area.css android-pull-refresh.js release.js; do
+            cmp "www/$asset" "android/app/src/main/assets/public/$asset"
+          done
+          grep -F 'window.ravnRelease = "1.0.8";' android/app/src/main/assets/public/release.js
+          test ! -d ios
+      - name: Compile separate Android test APK and unsigned AAB
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="$RUNNER_TEMP/ravnsouth-android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/android-commandline.zip"
+          echo "5fdcc763663eefb86a5b8879697aa6088b041e70  $RUNNER_TEMP/android-commandline.zip" | sha1sum -c -
+          unzip -q "$RUNNER_TEMP/android-commandline.zip" -d "$RUNNER_TEMP/android-commandline"
+          mv "$RUNNER_TEMP/android-commandline/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          ./gradlew --no-daemon :app:assembleDebug :app:bundleRelease
+      - name: Validate output APK and release bundle
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/ravnsouth-android-sdk"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          aab=app/build/outputs/bundle/release/app-release.aab
+          "$sdk/build-tools/36.0.0/aapt" dump badging "$apk" > manifest.txt
+          grep -E "^package: name='com.ravnsouth.repbook'.*versionCode='15'.*versionName='1.0.8'" manifest.txt
+          grep -E "^targetSdkVersion:'36'" manifest.txt
+          grep -F "uses-permission: name='com.android.vending.BILLING'" manifest.txt
+          grep -F "uses-permission: name='android.permission.POST_NOTIFICATIONS'" manifest.txt
+          unzip -tq "$aab"
+          unzip -Z1 "$aab" | grep -F 'base/manifest/AndroidManifest.xml'
+          unzip -Z1 "$aab" | grep -E '^base/dex/classes[0-9]*[.]dex$'
+          if unzip -Z1 "$aab" | grep -E '^META-INF/[^/]+[.](RSA|DSA|EC)$'; then echo 'Unexpected signed input'; exit 1; fi
+          test ! -d ../ios
+      - name: Save Android candidate (not for launch)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravnsouth-Android-1.0.8-build15-UNSIGNED-PREVIEW
+          path: |
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            mobile/android/app/build/outputs/bundle/release/app-release.aab
+            mobile/branding/play-store-icon-512.png
+          if-no-files-found: error
+      - name: Check existing upload signing configuration
+        id: credentials
+        shell: bash
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          ANDROID_UPLOAD_CERT_SHA256: ${{ secrets.ANDROID_UPLOAD_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          signing=['ANDROID_UPLOAD_KEYSTORE_BASE64','ANDROID_UPLOAD_KEYSTORE_PASSWORD','ANDROID_UPLOAD_KEY_ALIAS','ANDROID_UPLOAD_KEY_PASSWORD','ANDROID_UPLOAD_CERT_SHA256']
+          s=all(bool(os.environ.get(k)) for k in signing)
+          print('Upload signing complete: '+('yes' if s else 'no'))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              out.write('signable='+str(s).lower()+'\n')
+          PY
+      - name: Sign only if the existing owner-provided upload key and expected certificate match
+        if: steps.credentials.outputs.signable == 'true'
+        shell: bash
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          ANDROID_UPLOAD_CERT_SHA256: ${{ secrets.ANDROID_UPLOAD_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/ravnsouth-upload-keystore"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$ks"
+          expected="$(printf '%s' "$ANDROID_UPLOAD_CERT_SHA256" | tr -d ' :\r\n' | tr '[:lower:]' '[:upper:]')"
+          [[ "$expected" =~ ^[0-9A-F]{64}$ ]]
+          actual="$(keytool -list -v -keystore "$ks" -alias "$ANDROID_UPLOAD_KEY_ALIAS" -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD | sed -n 's/.*SHA256: //p' | tr -d ':\r\n ')"
+          test "$actual" = "$expected"
+          aab="mobile/android/app/build/outputs/bundle/release/app-release.aab"
+          test -f "$aab"
+          mkdir -p signed
+          jarsigner -keystore "$ks" -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD -keypass:env ANDROID_UPLOAD_KEY_PASSWORD -signedjar signed/Ravnsouth-1.0.8-build15-INTERNAL-TEST.aab "$aab" "$ANDROID_UPLOAD_KEY_ALIAS"
+          jarsigner -verify signed/Ravnsouth-1.0.8-build15-INTERNAL-TEST.aab | grep 'jar verified'
+          actual="$(keytool -printcert -jarfile signed/Ravnsouth-1.0.8-build15-INTERNAL-TEST.aab | sed -n 's/.*SHA256: //p' | tr -d ':\r\n ')"
+          test "$actual" = "$expected"
+          echo 'Signed with the verified upload certificate. Internal test only.'
+      - name: Preserve signed test candidate if available
+        if: steps.credentials.outputs.signable == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravnsouth-Android-1.0.8-build15-signed-INTERNAL-TEST-only
+          path: signed/*.aab
+          if-no-files-found: error
+
