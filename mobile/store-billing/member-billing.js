@@ -16,10 +16,11 @@ const memberBilling=(()=>{
    if(error||data?.session?.user?.id!==accountId||!data.session.access_token)throw Error('Sign in');
    return {accountId,accessToken:data.session.access_token};
  }
- async function refresh(){
+ async function refresh({manual=false}={}){
+   if(manual&&(busy||loading))return false;
    if(loading){queued=true;return}
-   if(premiumSandbox.enabled())return;
-   try{community.identity()}catch{return}
+   if(premiumSandbox.enabled())return false;
+   try{community.identity()}catch{return false}
    const id=epoch;loading=true;queued=false;
    const onMembership=path()==='/membership';
    try{
@@ -47,12 +48,13 @@ const memberBilling=(()=>{
          }catch{if(id===epoch){native={};catalogue={};nativePrices={}}}
        }
      }
-     if(id===epoch&&(!document.querySelector('#coachChat')||!document.querySelector('#coachInput')?.value))render();
-   }catch{if(id===epoch){state={};native={};catalogue={};nativePrices={};notice='Unable to check membership. Please try again.';if(path()==='/membership')render()}}
+     if(!manual&&id===epoch&&(!document.querySelector('#coachChat')||!document.querySelector('#coachInput')?.value))render();
+     return id===epoch;
+   }catch{if(id===epoch){state={};native={};catalogue={};nativePrices={};notice='Unable to check membership. Please try again.';if(!manual&&path()==='/membership')render()}return false}
    finally{
      if(id===epoch){
        loading=false;
-       if(path()==='/membership')render();
+       if(!manual&&path()==='/membership')render();
        if(queued){queued=false;void refresh()}
      }
    }
