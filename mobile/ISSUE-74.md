@@ -30,3 +30,21 @@ test is not a substitute for real iPhone/TestFlight and Apple/Monzo sign-off.
 ## Build 16 follow-up to real iPhone TestFlight feedback
 
 Build 15 screenshots showed the shared Ravnsouth banner covering the page back button on Nutrition and AI coaching. Body padding already reserves the iOS safe area; the relative header applied the inset again and visually overlaid in-flow content. Keep the banner in normal flow at its natural position. Added back hit-testing and route-navigation checks across 11 routes and five phone/tablet safe-area layouts. Build 16 retains the owner's authorised encryption classification from build 15; no encryption, payment, authentication, backend, website, customer-data or Android changes. Repeat these checks on the physical iPhone before considering App Review.
+
+## Build 17 — physical-device feedback: missing pull to refresh
+
+Version 1.0.8, build 17. Based on the signed build 16 candidate; owner reported
+the previous UI fixes looked fine but a downward pull at the top did not refresh.
+The iOS bundle now recognises a deliberate vertical pull and shows a safe-area
+status indicator. It reads existing feed, Journal, membership and messaging data
+without reloading the WebView, restarting login, claiming daily/hidden rewards,
+purchasing, restoring or submitting a form. Editing, dialogs, offline state,
+scroll position, duplicate gestures and navigation/account changes guard the
+refresh; chat history is refreshed without replacing the composer or sending a
+read receipt. Coach chat stays intact. Static local screens remain local.
+Retest on a real iPhone, including draft and scroll protection, Repbook, Journal,
+Wings, membership and the existing shared-header regression. All earlier release
+gates (including sandbox purchase/restore, entitlement, production readiness and
+private Apple/Monzo settlement verification) remain mandatory. No App Review
+selection/submission; no Android, live website, schema, auth/payment configuration
+or customer-data changes.
