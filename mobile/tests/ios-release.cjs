@@ -8,12 +8,13 @@ const mock=String.raw`
 let account=null; const listeners=[];
 const user={id:'12345678-1234-4123-8123-123456789abc',user_metadata:{age_16_plus_declared:true,display_name:'Regression Member'}};
 const profile={id:user.id,display_name:'Regression Member',discoverable:true};
-window.testCalls={purchase:[],restore:0,profileWrites:0,auth:0,settings:0,permission:0,prepare:0};
+window.testCalls={purchase:[],restore:0,profileWrites:0,auth:0,settings:0,permission:0,prepare:0,statusReads:0,snapshotReads:0,hiddenClaims:0,loginClaims:0,signOut:0};
 window.testFlags={ready:true,permission:'prompt',nativeManaged:false,payment:'cancelled',callback:true};
 const ok=data=>({data,error:null});
 const session=()=>account?{user:account,access_token:'fake-test-session-token'}:null;
 const emit=(event)=>listeners.forEach(f=>f(event,session()));
 const query=table=>{
+ if(table==='vault_posts')testCalls.snapshotReads++;
  const q={select(){return q},eq(){return q},limit(){return q},order(){return q},not(){return q},range(){return q},gte(){return q},lte(){return q},lt(){return q},gt(){return q},
  maybeSingle(){return Promise.resolve(ok(table==='vault_profiles'?profile:null))},
  upsert(){testCalls.profileWrites++;return q},update(){testCalls.profileWrites++;return q},delete(){testCalls.profileWrites++;return q},
@@ -26,16 +27,17 @@ window.supabase={createClient(){return {
  from:query,
  rpc:async (name)=>{
   if(name==='ravn_owner_overview'){testCalls.prepare++;return {data:null,error:{message:'optional overview unavailable'}}}
-  if(name==='arena_claim_login_badge')return {data:null,error:{message:'optional award service unavailable'}};
+  if(name==='arena_claim_login_badge'){testCalls.loginClaims++;return {data:null,error:{message:'optional award service unavailable'}}}
+  if(name==='claim_my_hidden_honours'){testCalls.hiddenClaims++;return ok([])}
   if(name==='repbook_messenger')return ok({chats:[],invites:[]});
   return ok([]);
  },
- functions:{invoke:async (name,opts)=>{if(name!=='member-billing'||opts.body.action!=='status')throw Error('Unexpected backend call');return ok(held)}},
+ functions:{invoke:async (name,opts)=>{if(name!=='member-billing'||opts.body.action!=='status')throw Error('Unexpected backend call');testCalls.statusReads++;if(testFlags.pullError)return {data:null,error:{message:'Mock connection failure'}};return ok(held)}},
  auth:{
   onAuthStateChange(cb){listeners.push(cb);setTimeout(()=>cb('INITIAL_SESSION',session()),0);return {data:{subscription:{unsubscribe(){}}}}},
   getSession:async()=>ok({session:session()}),
   signInWithPassword:async({email,password})=>{testCalls.auth++;if(email!=='mock@example.test'||password!=='Test-only-1234')return {error:{message:'Invalid credentials'}};account=user;if(testFlags.callback){emit('SIGNED_IN');emit('TOKEN_REFRESHED')}return ok({session:session(),user})},
-  signOut:async()=>{account=null;emit('SIGNED_OUT');return ok(null)}
+  signOut:async()=>{testCalls.signOut++;account=null;emit('SIGNED_OUT');return ok(null)}
  },
  channel(){let chan={on(){return chan},subscribe(){return chan}};return chan},removeChannel(){},
 }}};
@@ -181,6 +183,79 @@ const server=http.createServer((req,res)=>{
     await page.evaluate(()=>navto('/home'));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow at '+width);
   }
+  // A real iOS-only gesture refreshes existing data without a WebView reload,
+  // reauthentication, award claims, purchase/restore or draft deletion.
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>{navto('/home');window.scrollTo(0,0);window.refreshMarker='still-open'});
+  // Use TouchEvent objects so the app's real touchstart/move/end handlers run.
+  async function pull(dx=0,dy=100,steps=3){
+    await page.evaluate(({dx,dy,steps})=>{
+      const target=document.querySelector('main');
+      const x=170,y=190;
+      function fire(type,x,y,end=false){
+        const touch=new Touch({identifier:7,target,clientX:x,clientY:y,pageX:x,pageY:y});
+        target.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches:end?[]:[touch],targetTouches:end?[]:[touch],changedTouches:[touch]}));
+      }
+      fire('touchstart',x,y);
+      for(let i=1;i<=steps;i++)fire('touchmove',x+dx*i/steps,y+dy*i/steps);
+      fire('touchend',x+dx,y+dy,true);
+    },{dx,dy,steps});
+  }
+  await page.waitForURL('**/#/home');
+  await page.waitForTimeout(350);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  const before=await page.evaluate(()=>structuredClone(testCalls));
+  const sessionMarker=await page.evaluate(()=>s);
+  await pull(105,20);await pull(0,30);
+  assert.equal(await page.evaluate(()=>testCalls.snapshotReads),before.snapshotReads,'horizontal and short pulls must not refresh');
+  await pull();
+  await page.waitForFunction(()=>document.querySelector('.ios-pull-indicator')?.dataset.state==='done');
+  assert.equal(await page.evaluate(()=>testCalls.snapshotReads),before.snapshotReads+1,'one deliberate pull must fetch latest feed');
+  assert.equal(await page.evaluate(()=>testCalls.statusReads),before.statusReads+1);
+  assert.equal(await page.evaluate(()=>testCalls.loginClaims),before.loginClaims,'never re-claim login awards');
+  assert.equal(await page.evaluate(()=>testCalls.hiddenClaims),before.hiddenClaims,'manual refresh must not claim honours');
+  assert.deepEqual(await page.evaluate(()=>testCalls.purchase),before.purchase);
+  assert.equal(await page.evaluate(()=>testCalls.restore),before.restore);
+  assert.equal(await page.evaluate(()=>testCalls.signOut),before.signOut);
+  assert.equal(await page.evaluate(()=>testCalls.profileWrites),before.profileWrites);
+  assert.equal(await page.evaluate(()=>window.refreshMarker),'still-open','no document reload');
+  assert.deepEqual(await page.evaluate(()=>s.goals),sessionMarker.goals);
+  assert.match(page.url(),/#\/home$/);
+  // Pulling while already scrolled, typing a draft, or offline must not
+  // destroy any content or run the provider again.
+  await page.evaluate(()=>window.scrollTo(0,200));
+  await page.waitForFunction(()=>scrollY>2);
+  await pull();
+  assert.equal(await page.evaluate(()=>testCalls.snapshotReads),before.snapshotReads+1);
+  await page.evaluate(()=>{navto('/goals');window.scrollTo(0,0)});
+  await page.locator('#goalText').fill('Keep this unsaved draft');
+  await page.locator('#goalText').blur();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  const draftReads=await page.evaluate(()=>testCalls.snapshotReads);
+  await pull();
+  await page.waitForFunction(()=>document.querySelector('.ios-pull-indicator')?.textContent.includes('Finish editing'));
+  assert.equal(await page.locator('#goalText').inputValue(),'Keep this unsaved draft');
+  assert.equal(await page.evaluate(()=>testCalls.snapshotReads),draftReads);
+  await page.evaluate(()=>{navto('/ai-coaching');navto('/coach/jack')});
+  // No full rerender of an open coach chat, even with an empty composer.
+  await page.waitForFunction(()=>document.querySelector('#coachChat'));
+  await page.evaluate(()=>{const node=document.createElement('div');node.id='test-coach-message';node.textContent='Keep this coaching conversation';document.querySelector('#coachChat').append(node)});
+  // Allow the existing route-driven status load to settle before a deliberate pull.
+  await page.waitForTimeout(250);
+  await page.evaluate(()=>{if(!document.querySelector('#test-coach-message')){const node=document.createElement('div');node.id='test-coach-message';node.textContent='Keep this coaching conversation';document.querySelector('#coachChat').append(node)}});
+  assert.equal(await page.evaluate(()=>window.ravnPullToRefresh.refresh()),true);
+  assert.equal(await page.locator('#test-coach-message').textContent(),'Keep this coaching conversation');
+  await page.evaluate(()=>navto('/home'));
+  await page.waitForURL('**/#/home');
+  await page.waitForTimeout(250);
+  await page.evaluate(()=>{testFlags.pullError=true});
+  assert.equal(await page.evaluate(()=>window.ravnPullToRefresh.refresh()),false);
+  await page.evaluate(()=>{testFlags.pullError=false});
+  assert.match(await page.locator('.ios-pull-indicator').innerText(),/Could not refresh/);
+  assert.equal(await page.evaluate(()=>testCalls.auth),1);
+  assert.equal(await page.evaluate(()=>testCalls.prepare),1);
+  assert.equal(await page.evaluate(()=>testCalls.profileWrites),0);
+  console.log('PASS: iOS pull-to-refresh gesture, one read-only reload, no auth replay, awards, purchases, restore or writes; scroll, horizontal swipe, small pull, drafts, coach chat and connection failure protected.');
   assert.equal(errors.length,0,errors.join('; '));
   console.log('PASS: mocked existing-member login + duplicate event, data preservation, Journal route, both coach back links, all five StoreKit product mappings, Premium display, pending/restore/unavailable purchases, permission denial/toggle/settings, safe-area and responsive widths, web 1.0.8.');
  }finally{await browser.close();server.close()}
