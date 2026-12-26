@@ -1,0 +1,74 @@
+name: Ravnsouth iOS 1.0.8 build 15 — read-only TestFlight status
+on:
+  push:
+    branches: [ios/issue-74-build15-testflight-readonly]
+    paths: ['.github/workflows/ios-issue-74-testflight-readonly.yml']
+permissions:
+  contents: read
+jobs:
+  testflight-status:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet PyJWT cryptography
+      - name: Check exact iOS version and internal TestFlight readiness (GET only)
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          python - <<'PY'
+          import json, os, time, urllib.parse, urllib.request, urllib.error, jwt
+          now = int(time.time())
+          def main():
+              token = jwt.encode({'iss':os.environ['ASC_ISSUER_ID'],'iat':now,'exp':now+300,'aud':'appstoreconnect-v1'},os.environ['ASC_KEY'],algorithm='ES256',headers={'kid':os.environ['ASC_KEY_ID']})
+              params = {'filter[app]':'6849974393','filter[version]':'15','filter[preReleaseVersion.version]':'1.0.8','filter[preReleaseVersion.platform]':'IOS','include':'preReleaseVersion,buildBetaDetail,betaGroups,appStoreVersion','fields[builds]':'version,processingState,expired,preReleaseVersion,buildBetaDetail,betaGroups,appStoreVersion','fields[preReleaseVersions]':'version,platform','fields[buildBetaDetails]':'internalBuildState,externalBuildState','fields[betaGroups]':'isInternalGroup,hasAccessToAllBuilds','fields[appStoreVersions]':'versionString,appVersionState','limit':'10','limit[betaGroups]':'50'}
+              req = urllib.request.Request('https://api.appstoreconnect.apple.com/v1/builds?'+urllib.parse.urlencode(params),method='GET',headers={'Authorization':'Bearer '+token})
+              with urllib.request.urlopen(req,timeout=35) as response:
+                  result=json.load(response)
+              records=result.get('data',[])
+              print('Exact iOS 1.0.8 build 15 count:',len(records))
+              if len(records)!=1:
+                  print('Exact candidate not uniquely visible; do not assume installability.')
+                  return
+              build=records[0]
+              attrs=build['attributes']
+              related=build.get('relationships',{})
+              included={(x['type'],x['id']):x.get('attributes',{}) for x in result.get('included',[])}
+              def resolve(key):
+                  ref=related.get(key,{}).get('data')
+                  return included.get((ref['type'],ref['id']),{}) if isinstance(ref,dict) else {}
+              version=resolve('preReleaseVersion')
+              verified=attrs.get('version')=='15' and version.get('version')=='1.0.8' and version.get('platform')=='IOS'
+              print('Exact candidate verified:',verified)
+              if not verified:
+                  return
+              def enum(value):
+                  return value if isinstance(value,str) and value.replace('_','').isupper() and value.replace('_','').isalnum() and len(value)<80 else 'UNKNOWN'
+              detail=resolve('buildBetaDetail')
+              print('Apple processing state:',enum(attrs.get('processingState')))
+              print('Expired:',attrs.get('expired') is True)
+              print('Internal TestFlight state:',enum(detail.get('internalBuildState')))
+              print('External TestFlight state:',enum(detail.get('externalBuildState')))
+              groups=related.get('betaGroups',{}).get('data')
+              if isinstance(groups,list):
+                  internal=sum(included.get((g['type'],g['id']),{}).get('isInternalGroup') is True for g in groups)
+                  print('Associated internal TestFlight group count:',internal)
+                  print('Associated TestFlight group count:',len(groups))
+              else:
+                  print('TestFlight group association unavailable')
+              appstore=related.get('appStoreVersion',{})
+              print('App Store version linked:', ('yes' if appstore['data'] else 'no') if 'data' in appstore else 'unknown')
+              print('GET only; no Apple settings or reviews changed. Actual iPhone installation is not verified.')
+          try:
+              main()
+          except urllib.error.HTTPError as e:
+              print('Apple API request failed with HTTP',e.code)
+              raise SystemExit(1)
+          except Exception as e:
+              print('Read-only status check failed:',type(e).__name__)
+              raise SystemExit(1)
+          PY
