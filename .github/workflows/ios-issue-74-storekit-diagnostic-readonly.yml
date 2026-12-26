@@ -62,6 +62,15 @@ jobs:
           def inspect(plan,price,s):
               a=s['attributes']; sid=s['id']
               print(plan+' review state:',enum(a.get('state')))
+              print(plan+' review note present:',bool(str(a.get('reviewNote') or '').strip()))
+              try:
+                  scr=get(first('/v1/subscriptions/'+sid+'/appStoreReviewScreenshot')).get('data')
+                  print(plan+' review screenshot present:',bool(scr))
+                  if scr: print(plan+' screenshot delivery state:',enum((scr.get('attributes',{}).get('assetDeliveryState') or {}).get('state')))
+              except urllib.error.HTTPError as e:
+                  if e.code==404:print(plan+' review screenshot present:',False)
+                  else:print(plan+' screenshot check unavailable:',safe_error(e))
+              except Exception as e:print(plan+' screenshot check unavailable:',safe_error(e))
               try:
                   l,_=rows('/v1/subscriptions/'+sid+'/subscriptionLocalizations',{'limit':'50'})
                   print(plan+' has English localization:',any(x.get('attributes',{}).get('locale','').lower().startswith('en') for x in l))
@@ -85,6 +94,10 @@ jobs:
               groups,_=rows('/v1/apps/'+apps[0]['id']+'/subscriptionGroups',{'limit':'200'})
               subscriptions=[]
               for group in groups:
+                  try:
+                      gl,_=rows('/v1/subscriptionGroups/'+group['id']+'/subscriptionGroupLocalizations',{'limit':'50'})
+                      print('Group has English localization:',any(x.get('attributes',{}).get('locale','').lower().startswith('en') for x in gl))
+                  except Exception as e:print('Group localization check unavailable:',safe_error(e))
                   ss,_=rows('/v1/subscriptionGroups/'+group['id']+'/subscriptions',{'limit':'200'})
                   subscriptions+=ss
               for plan,price in [('jack','4.99'),('jill','4.99'),('both','7.99'),('programmes','9.99'),('premium','19.99')]:
