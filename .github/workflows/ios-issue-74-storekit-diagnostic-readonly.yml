@@ -1,0 +1,110 @@
+name: Ravnsouth iOS StoreKit read-only catalogue diagnostics
+on:
+  push:
+    branches: [ios/issue-74-storekit-diagnostic-readonly]
+    paths: ['.github/workflows/ios-issue-74-storekit-diagnostic-readonly.yml']
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet PyJWT cryptography
+      - name: Read only public product setup and service readiness (no financial or account records)
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          python - <<'PY'
+          import datetime,json,os,re,time,jwt,urllib.parse,urllib.request,urllib.error
+          from decimal import Decimal
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          now=int(time.time())
+          token=jwt.encode({'iss':os.environ['ASC_ISSUER_ID'],'iat':now,'exp':now+600,'aud':'appstoreconnect-v1'},os.environ['ASC_KEY'],algorithm='ES256',headers={'kid':os.environ['ASC_KEY_ID']})
+          host='https://api.appstoreconnect.apple.com'
+          def first(path,query=None):
+              return host+path+('?' + urllib.parse.urlencode(query) if query else '')
+          def get(url):
+              u=urllib.parse.urlsplit(url)
+              assert u.scheme=='https' and u.netloc=='api.appstoreconnect.apple.com'
+              with opener.open(urllib.request.Request(url,method='GET',headers={'Authorization':'Bearer '+token}),timeout=25) as res:return json.load(res)
+          def rows(path,query=None):
+              url=first(path,query); items=[]; included=[]
+              while url:
+                  data=get(url); items.extend(data['data']); included.extend(data.get('included',[])); url=data.get('links',{}).get('next')
+              return items,included
+          def safe_error(e):
+              return 'HTTP '+str(e.code) if isinstance(e,urllib.error.HTTPError) else type(e).__name__
+          def enum(x):
+              return x if isinstance(x,str) and re.fullmatch(r'[A-Z0-9_]{1,80}',x) else 'UNKNOWN'
+          def available(sid):
+              try:
+                  av,_=rows('/v1/subscriptions/'+sid+'/planAvailabilities')
+                  if av:
+                      found=set()
+                      for plan in av:
+                          territories,_=rows('/v1/subscriptionPlanAvailabilities/'+plan['id']+'/availableTerritories',{'limit':'200'})
+                          found.update(x['id'] for x in territories)
+                      return 'GBR' in found
+              except urllib.error.HTTPError as e:
+                  if e.code not in (400,404,405,410):raise
+              # Older API supported fallback: GET only.
+              av=get(first('/v1/subscriptions/'+sid+'/subscriptionAvailability'))['data']
+              ts,_=rows('/v1/subscriptionAvailabilities/'+av['id']+'/availableTerritories',{'limit':'200'})
+              return any(t['id']=='GBR' for t in ts)
+          def inspect(plan,price,s):
+              a=s['attributes']; sid=s['id']
+              print(plan+' review state:',enum(a.get('state')))
+              try:
+                  l,_=rows('/v1/subscriptions/'+sid+'/subscriptionLocalizations',{'limit':'50'})
+                  print(plan+' has English localization:',any(x.get('attributes',{}).get('locale','').lower().startswith('en') for x in l))
+                  print(plan+' localization count:',len(l))
+              except Exception as e:print(plan+' localization check unavailable:',safe_error(e))
+              try: print(plan+' UK territory available:',available(sid))
+              except Exception as e:print(plan+' availability check unavailable:',safe_error(e))
+              try:
+                  ps,inc=rows('/v1/subscriptions/'+sid+'/prices',{'filter[territory]':'GBR','include':'subscriptionPricePoint,territory','limit':'200'})
+                  points={x['id']:x.get('attributes',{}).get('customerPrice') for x in inc if x.get('type')=='subscriptionPricePoints'}
+                  date=datetime.date.today().isoformat()
+                  active=[x for x in ps if (not x['attributes'].get('startDate') or x['attributes']['startDate']<=date) and (not x['attributes'].get('endDate') or x['attributes']['endDate']>date)]
+                  current={points.get(x.get('relationships',{}).get('subscriptionPricePoint',{}).get('data',{}).get('id')) for x in active}
+                  print(plan+' has active UK price:',len(current)==1 and None not in current)
+                  print(plan+' UK price matches intended:',len(current)==1 and None not in current and Decimal(str(next(iter(current))))==Decimal(price))
+              except Exception as e:print(plan+' price check unavailable:',safe_error(e))
+          try:
+              apps,_=rows('/v1/apps',{'filter[bundleId]':'com.ravnsouth.repbook'})
+              print('Exact app bundle match:',len(apps)==1)
+              assert len(apps)==1
+              groups,_=rows('/v1/apps/'+apps[0]['id']+'/subscriptionGroups',{'limit':'200'})
+              subscriptions=[]
+              for group in groups:
+                  ss,_=rows('/v1/subscriptionGroups/'+group['id']+'/subscriptions',{'limit':'200'})
+                  subscriptions+=ss
+              for plan,price in [('jack','4.99'),('jill','4.99'),('both','7.99'),('programmes','9.99'),('premium','19.99')]:
+                  matches=[v for v in subscriptions if v.get('attributes',{}).get('productId')=='com.ravnsouth.'+plan+'.monthly']
+                  print(plan+' exact product found:',len(matches)==1)
+                  if len(matches)==1:inspect(plan,price,matches[0])
+              try:
+                  ids,_=rows('/v1/bundleIds',{'filter[identifier]':'com.ravnsouth.repbook'})
+                  print('Exact registered bundle ID found:',len(ids)==1)
+                  if len(ids)==1:
+                      caps,_=rows('/v1/bundleIds/'+ids[0]['id']+'/bundleIdCapabilities')
+                      print('In-App Purchase capability reported by API:',any(x.get('attributes',{}).get('capabilityType')=='IN_APP_PURCHASE' for x in caps))
+                      print('Capability enumeration may omit default capabilities; check developer portal if not reported.')
+              except Exception as e:print('Bundle capability check unavailable:',safe_error(e))
+          except Exception as e:print('Catalogue audit incomplete:',safe_error(e));raise SystemExit(1)
+          try:
+              with urllib.request.urlopen('https://boalacuzelujpifbbptm.supabase.co/functions/v1/apple-member-billing',timeout=20) as res:h=json.load(res)
+              print('Verification service reachable:',h.get('service')=='ravnsouth-apple-subscriptions')
+              print('Sandbox verification enabled:',h.get('sandboxEnabled') is True)
+              print('Production verification enabled:',h.get('productionEnabled') is True)
+          except Exception as e:print('Verification health unavailable:',safe_error(e))
+          print('Read-only; no payment, account or App Review changes.')
+          PY
