@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: ravnsouth-ios-issue-74-build15
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   ios-only:
     runs-on: macos-26
@@ -120,6 +120,9 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          # A superseded commit must never upload an older candidate.
+          HEAD_SHA=$(git ls-remote origin refs/heads/ios/issue-74-v1.0.8-build15 | cut -f1)
+          test "$HEAD_SHA" = "$GITHUB_SHA"
           test -n "$ASC_KEY_ID" && test -n "$ASC_ISSUER_ID" && test -n "$ASC_KEY"
           mkdir -p "$HOME/.appstoreconnect/private_keys"
           KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
