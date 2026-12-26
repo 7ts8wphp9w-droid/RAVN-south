@@ -15,12 +15,21 @@ jobs:
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          APPLE_IAP_PRIVATE_KEY: ${{ secrets.APPLE_IAP_PRIVATE_KEY }}
+          APPLE_IAP_KEY_ID: ${{ secrets.APPLE_IAP_KEY_ID }}
+          APPLE_IAP_ISSUER_ID: ${{ secrets.APPLE_IAP_ISSUER_ID }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          GOOGLE_PLAY_TOKEN_ENCRYPTION_KEY: ${{ secrets.GOOGLE_PLAY_TOKEN_ENCRYPTION_KEY }}
+          GOOGLE_PLAY_RTDN_AUDIENCE: ${{ secrets.GOOGLE_PLAY_RTDN_AUDIENCE }}
+          GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           python3 - <<'PY'
-          CERTIFICATE = "-----BEGIN CERTIFICATE-----\nMIIEIzCCAougAwIBAgIUanGsAurY39zDAfsc7msqPbyo0FcwDQYJKoZIhvcNAQEL\nBQAwITEfMB0GA1UEAwwWUmF2bnNvdXRoIHJldmlldyBhdWRpdDAeFw0yNjEyMjYw\nNTMyMzdaFw0yNjEyMjgwNTMyMzdaMCExHzAdBgNVBAMMFlJhdm5zb3V0aCByZXZp\nZXcgYXVkaXQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCfXnkaeBeF\nGGuzz4FbNshNoMCQRvrjU4d4tmZ2J/XzAiGSEneRKhtu561s7bTyoJ47cSpJy+jb\nA7mgPWelTo8Udsw986yysJMw/MKNiJZqso/dZ0ji8b3jPPYrcEfpIOq1i7Za0kyi\n599CBDBpVSUhMKVVIp3yo7d5QTQT8CMYGKmYuTJOOTXwdOU3w5MrlwbrSbBj1sFi\nJjS+nVmEPPQ6QyNQypGmBcvT0NbCaMmSlawOnMQP7RWNf7Ko86pPAHA11KdNCbaV\nN/DEGl0QVvR4xwokKGnqzlWZulObR0Tv9LPicwjHB9fgK+SObcXz0MAOVzHwYgCU\nq5k7JBz9AvKqDbvDvCmXJBMJgjvfw/TkpzT4Hvceoyw9e7VdGc+AwX/bXmUT/MtF\nnHl6kz87Vf5KkUpGx+/5YapB8HRkmtgCvJ7LMZkpiNh2sGQbOQlhnVbXT/yeXqXS\nv22ByoqRIFUUxLwfIOWpuIGq0aow9Q5lYL30kRfzWv6ES52HzDSephsCAwEAAaNT\nMFEwHQYDVR0OBBYEFFaJmJLkaZDR0bNkK/uGXt2r5ulrMB8GA1UdIwQYMBaAFFaJ\nmJLkaZDR0bNkK/uGXt2r5ulrMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQEL\nBQADggGBAJl/yShLhiLa04CxOVSEAxoVAz2/3twwsdYFF2bV75QXKuqQ5SE/s47x\nhPkWvKX2brA/iVyjSW7IKaeeqLm0TGnyNGOp4u/4YZyldG9GiMGaRLLyH5RytE33\nMIXC6fcF8HsuOKVNYC7g1HPwTJegX6qOSozMeMNruiOF1PmfxywcClnoVSCKHkur\ntS5ii5c4njaTFJ/odNtotovCoLOqB+kP6ehK7ah7ZFmMiGVnbL30pMX2BQsbywvC\nkBew7u71SOqB1eaUxPn/YbIsJMPw+khG635GZwHrub+Sbdyop/hLymSCn/RDgMQD\nWUikFfV4N4JTVY88333wTW9Bv4egqUemknZoxMuLoWwu1RqIbU/8CpfH8vOAjIUK\nH+1+vUatuqwgya1rxxvzE84WuIX/7D9si61yVJI+dmLjF2NRr4QR7AdOK7p8+bjM\np5qDmtwbijhT21jCbGgticljXdEHsR65g1iTt7vwZklNqQ2NqU1rgcDDgtT7w6QH\ngmNA3/vy8Q==\n-----END CERTIFICATE-----\n"
+          CERTIFICATE = "-----BEGIN CERTIFICATE-----\nMIIEIzCCAougAwIBAgIUZjLLTnkqoVveg5QX36JCzlJXjx8wDQYJKoZIhvcNAQEL\nBQAwITEfMB0GA1UEAwwWUmF2bnNvdXRoIHJldmlldyBhdWRpdDAeFw0yNjEyMjYw\nNjI5MDNaFw0yNjEyMjgwNjI5MDNaMCExHzAdBgNVBAMMFlJhdm5zb3V0aCByZXZp\nZXcgYXVkaXQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDW9eqTMHii\nE6JWDrNwTNjY1nX6oMG66dIr0rjofuYtTSeV6rpRFRvrZfODfBOwsaZPkLg1Jyof\nInrB8wphTWkZ63yJGxPHA81r3vt/J4wn47seZ/exrl+u7qzhE18T77SziU0f/I87\njWXJYmIj0PvjC/mV4qeeQBS/WLqNd57IrRYJZNGVzyVYYXCgVbIIWIvL44XsxRF2\noEpAj9RrZL0uoxRd27sHla+hHDl8RByi51b6x63vgpiUb4P0DiCzFqacLUw0J/sA\nmvKd8/qDYqA7rhhg4u9Csuv5abbOVlLQtSjrbN8gy6zgvWsb6hGZdKewnhAhASE/\nxBg8ZApKcsxSvJJFs9Lf+EUq4JpO92xHxhT26dJCV0KTBdnOQgRjZ3r/X42VnlL+\nExsUuU2wp+HHXKbTS7gom/SzTRPXzbTyStEVsvhHKSBFHRfQwlTST4VHG5S2vc1Q\n1ZsaZJEY63NCD0Z4QESCSAzc2RkcS2ZgopLm1Qeqq2XvhwG0rRWJcvkCAwEAAaNT\nMFEwHQYDVR0OBBYEFMGvcCNcrrVSHh3JMt9Af2d9Tzu6MB8GA1UdIwQYMBaAFMGv\ncCNcrrVSHh3JMt9Af2d9Tzu6MA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQEL\nBQADggGBAEBQ20wxt9knF2Vngn4nuB9nGd1S8yqjBsBv2VBpPxqII7w8mPwBYTMF\nBimgoaciydBxFGYCU3ELY5Q2ZvXW6Rv2OJO+cIbkyWeZcS3hWRCLhwwz2gOcUmR3\nDJ+lILbcTlETgEigSIS4Fngi8lB2bgzLYvGslc4tDf/Ipy9MNx12t2yNPPxkwfC3\ngQ6lH2gNNDGB1j007P/J2gz2y3GO7JGCtdPJQsyacaIH2xmqtdgLR8MYtdTA9TQo\nGibO4NlTADie27xEooAwrbOyi3la1tHDdM8W6uLNZaou6xVqOaLlnct9elJTBDkm\nKMnN93iAwjEKPZ46qkBiHbFZojoKcKnxQzGXvtw+azi82/cbc+I7xK2e8ylon1TY\ny9NU+5mhmLeHkt+EbybJoxTkEwa0MdIgTMWpyvouIwiGKMK1fy7mVzvyjv1wLBZK\nr4YRynb8p7j2A7RtG3hSSjqWjGq8jmsWPuusgk53DVYrczgpHKu3CpCL1YYyXW+I\nh7JtlyMehg==\n-----END CERTIFICATE-----\n"
           import os, json, time, base64, subprocess, tempfile, urllib.request, urllib.parse, urllib.error
           from pathlib import Path
           host='https://api.appstoreconnect.apple.com'
@@ -52,14 +61,6 @@ jobs:
               except urllib.error.HTTPError as e:
                   report['errors'].append({'endpoint':parts.path,'status':e.code})
                   return None
-          def change_draft(method,path,body):
-              assert (method,path)==('POST','/v1/appStoreVersions') or (method=='PATCH' and path=='/v1/appStoreVersions/'+report['newDraftId']+'/relationships/build')
-              req=urllib.request.Request(host+path,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json','Accept':'application/json'},data=json.dumps(body).encode(),method=method)
-              try:
-                  with opener.open(req,timeout=25) as res:
-                      return {'status':res.status,'data':json.load(res).get('data') if res.status!=204 else None}
-              except urllib.error.HTTPError as e:
-                  return {'status':e.code}
           def collection(path,query=None):
               result=[]; included=[]; nxt=path
               while nxt:
@@ -156,30 +157,32 @@ jobs:
                                       row['territories']=[t['id'] for t in terr]
                                       row['territoriesComplete']=complete
                                   report['subscriptions'].append(row)
-                          # Prepare a new version draft ONLY; never submit or release.
-                          before=report.get('iosVersions',[])
-                          target=[b for b in report['builds'] if b['id']=='88141020-fe50-421e-acad-764d1e57616c' and b['version']=='14' and b['marketingVersion']=='1.0.4' and b['processingState']=='VALID' and b['expired'] is False]
-                          if app!='6849974393' or not report['iosVersionsComplete'] or len(before)!=1 or before[0]['versionString']!='1.0.2' or before[0]['appVersionState']!='READY_FOR_DISTRIBUTION' or before[0]['build']['version']!='11' or len(target)!=1 or any(b['uploadedDate']>target[0]['uploadedDate'] for b in report['builds']):
-                              report['draftAction']='guard_failed'
-                          else:
-                              current=get('/v1/appStoreVersions/'+before[0]['id'])
-                              if not current or not current.get('data'):
-                                  report['draftAction']='current_version_unavailable'
-                              else:
-                                  attrs={'platform':'IOS','versionString':'1.0.4','releaseType':'MANUAL'}
-                                  copyright=current['data'].get('attributes',{}).get('copyright')
-                                  if copyright: attrs['copyright']=copyright
-                                  created=change_draft('POST','/v1/appStoreVersions',{'data':{'type':'appStoreVersions','attributes':attrs,'relationships':{'app':{'data':{'type':'apps','id':app}}}}})
-                                  report['draftCreateStatus']=created['status']
-                                  if created.get('data'):
-                                      d=created['data']; report['newDraftId']=d['id']; report['draftCreated']=record(d,['versionString','appVersionState','releaseType'])
-                                      if d.get('attributes',{}).get('versionString')=='1.0.4' and d['attributes'].get('appVersionState')=='PREPARE_FOR_SUBMISSION':
-                                          attached=change_draft('PATCH','/v1/appStoreVersions/'+d['id']+'/relationships/build',{'data':{'type':'builds','id':target[0]['id']}})
-                                          report['draftAttachStatus']=attached['status']
-                                          check=get('/v1/appStoreVersions/'+d['id']+'/build')
-                                          report['newDraftBuild']=record(check['data'],['version','processingState']) if check and check.get('data') else None
-                                      old=get('/v1/appStoreVersions/'+before[0]['id'])
-                                      report['originalVersionAfter']=record(old['data'],['versionString','appVersionState']) if old and old.get('data') else None
+                          report['credentialsPresent']={name:bool(os.environ.get(name)) for name in ['APPLE_IAP_PRIVATE_KEY','APPLE_IAP_KEY_ID','APPLE_IAP_ISSUER_ID','GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL','GOOGLE_PLAY_SERVICE_ACCOUNT_PRIVATE_KEY','GOOGLE_PLAY_TOKEN_ENCRYPTION_KEY','GOOGLE_PLAY_RTDN_AUDIENCE','GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT','SUPABASE_ACCESS_TOKEN']}
+                          report['versionMetadata']=[]
+                          for version in report['iosVersions']:
+                              vid=version['id']
+                              locs,_,ok=collection('/v1/appStoreVersions/'+vid+'/appStoreVersionLocalizations',{'limit':'50'})
+                              vmeta={'version':version['versionString'],'localizations':[]}
+                              for loc in locs:
+                                  row={'locale':loc['attributes']['locale'],'description':bool(loc['attributes'].get('description')),'keywords':bool(loc['attributes'].get('keywords')),'whatsNew':bool(loc['attributes'].get('whatsNew')),'supportUrl':bool(loc['attributes'].get('supportUrl'))}
+                                  sets,_,ok=collection('/v1/appStoreVersionLocalizations/'+loc['id']+'/appScreenshotSets',{'limit':'50'})
+                                  row['screenshotSets']=[]
+                                  for aset in sets:
+                                      ims,_,ok=collection('/v1/appScreenshotSets/'+aset['id']+'/appScreenshots',{'limit':'50'})
+                                      row['screenshotSets'].append({'type':aset['attributes'].get('screenshotDisplayType'),'count':len(ims),'complete':sum(im['attributes'].get('assetDeliveryState',{}).get('state')=='COMPLETE' for im in ims)})
+                                  vmeta['localizations'].append(row)
+                              detail=get('/v1/appStoreVersions/'+vid+'/appStoreReviewDetail')
+                              a=detail['data'].get('attributes',{}) if detail and detail.get('data') else {}
+                              vmeta['reviewContactComplete']=all(a.get(k) for k in ['contactFirstName','contactLastName','contactPhone','contactEmail'])
+                              vmeta['reviewAccountConfigured']=bool(a.get('demoAccountRequired') and a.get('demoAccountName') and a.get('demoAccountPassword'))
+                              report['versionMetadata'].append(vmeta)
+                          try:
+                              req=urllib.request.Request('https://boalacuzelujpifbbptm.supabase.co/functions/v1/google-member-billing',headers={'Accept':'application/json'},method='GET')
+                              with urllib.request.urlopen(req,timeout=15) as res:
+                                  health=json.load(res)
+                                  report['googleBillingHealth']={k:health.get(k) for k in ['sandboxEnabled','productionEnabled','configured']}
+                          except urllib.error.HTTPError as e:
+                              report['googleBillingHealth']={'status':e.code}
               except Exception as e:
                   report['status']='audit_error'
                   report['errorType']=type(e).__name__
