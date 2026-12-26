@@ -5,13 +5,13 @@ const code=name=>fs.readFileSync(path.join(root,name),'utf8');
 const flush=()=>new Promise(r=>setImmediate(r));
 const plans=['jack','jill','both','programmes','premium'];
 async function billing(){
- let route='/home',status=true,payment='cancelled',managed=false,account='mock-account',sessionAccount=account;let calls=[],handlers={},events={};
+ let route='/home',status=true,payment='cancelled',managed=false,account='mock-account',sessionAccount=account;let calls=[],handlers={},events={},renders=0;
  const store={
   catalogue:async()=>({environment:'sandbox',purchasesEnabled:status,products:plans.map(p=>({id:'com.ravnsouth.'+p+'.monthly',localizedPrice:p==='premium'?'£19.99':'£4.99'}))}),
   status:async()=>({ready:status,managed}),purchase:async p=>{calls.push(p.productId);return {status:payment,environment:'sandbox'}},
   restore:async()=>{calls.push('restore');managed=true;return {verifiedCount:1}}
  };
- const ctx=vm.createContext({window:{Capacitor:{Plugins:{RavnStoreBilling:store}},addEventListener:(k,h)=>events[k]=h},document:{addEventListener:(k,h)=>handlers[k]=h,querySelector:()=>null},community:{identity:()=>account,client:{auth:{getSession:async()=>({data:{session:{user:{id:sessionAccount},access_token:'mock'}}})},functions:{invoke:async()=>({data:{ready:true}})}}},premiumSandbox:{enabled:()=>false},path:()=>route,render(){},monthlyPlans:plans.map(p=>[p,p]),esc:String,console});
+ const ctx=vm.createContext({window:{Capacitor:{Plugins:{RavnStoreBilling:store}},addEventListener:(k,h)=>events[k]=h},document:{addEventListener:(k,h)=>handlers[k]=h,querySelector:()=>null},community:{identity:()=>account,client:{auth:{getSession:async()=>({data:{session:{user:{id:sessionAccount},access_token:'mock'}}})},functions:{invoke:async()=>({data:{ready:true}})}}},premiumSandbox:{enabled:()=>false},path:()=>route,render(){renders++},monthlyPlans:plans.map(p=>[p,p]),esc:String,console});
  vm.runInContext(code('member-billing.js'),ctx);
  const api=vm.runInContext('memberBilling',ctx);
  route='/membership';events['ravn:route']();await flush();await flush();
@@ -26,6 +26,10 @@ async function billing(){
  for(const p of plans)assert.match(api.buy(p),/disabled/);
  status=false;managed=false;await api.refresh();assert.match(api.buy('premium'),/disabled/);await press('purchase','premium');assert.equal(calls.length,7);
  status=true;await api.refresh();sessionAccount='different-account';await press('purchase','premium');assert.equal(calls.length,7);
+ const beforeRender=renders;const beforeCalls=calls.length;
+ route='/home';assert.equal(await api.refresh({manual:true}),true);
+ assert.equal(renders,beforeRender,'manual status check must not repaint independently');
+ assert.equal(calls.length,beforeCalls,'manual status check must not purchase or restore');
  assert.doesNotMatch(code('app.js').match(/function membership\(\)[\s\S]*?\n}/)[0],/href="#\/coach\//);
  console.log('PASS: all 5 StoreKit plan IDs, Premium price presentation, SPA route event, pending/restore, fail-closed and mismatched member.');
 }
@@ -61,7 +65,35 @@ async function notify(){
  assert.match(api.panel(),/background push notifications/);
  console.log('PASS: notification native permission, on/off, denied state, member-specific preference.');
 }
-(async()=>{await billing();await auth();await notify();
+
+async function pullRefresh(){
+ let route='/home',identity='member-a',account={joined:true,goals:['retain']},scroll=0,online=true,draft=false,renderCount=0,reads=0,statusReads=0,fail=false,wait=null;
+ const handlers={},events={},label={textContent:''};
+ const indicator={dataset:{},setAttribute(){},querySelector:()=>label};
+ const body={append(){},classList:{contains:()=>false}};
+ class Element{constructor(){this.parentElement=body;this.scrollTop=0}closest(){return null}matches(){return false}}
+ const target=new Element(),app={};
+ const doc={createElement:()=>indicator,body,querySelector:()=>null,activeElement:{matches:()=>draft},querySelectorAll:()=>[],scrollingElement:{scrollTop:0},getElementById:()=>app,addEventListener:(k,h)=>handlers[k]=h};
+ const ctx=vm.createContext({document:doc,window:{get scrollY(){return scroll},addEventListener:(k,h)=>events[k]=h,repbookMessenger:{isRoute:()=>false},loadCommunity:async options=>{assert.equal(options.readOnly,true);reads++;if(wait)await wait;return true}},community:{identity:()=>identity},get s(){return account},path:()=>route,location:{get hash(){return '#'+route}},navigator:{get onLine(){return online}},memberBilling:{refresh:async options=>{assert.equal(options.manual,true);statusReads++;return !fail}},syncJournalProgress:async()=>{},onJournal:()=>false,render:()=>renderCount++,getComputedStyle:()=>({overflowY:'visible'}),Element,setTimeout:()=>1,clearTimeout(){},console});
+ vm.runInContext(code('ios-pull-refresh.js'),ctx);
+ const api=ctx.window.ravnPullToRefresh;
+ function touch(kind,x,y,n=1){const t={identifier:1,clientX:x,clientY:y};handlers[kind]({target,touches:kind==='touchend'?[]:Array(n).fill(t),cancelable:true,preventDefault(){}})}
+ function pull(dx=0,dy=100){touch('touchstart',0,0);touch('touchmove',dx,dy);touch('touchend',dx,dy)}
+ pull(100,20);pull(0,30);await flush();assert.equal(reads,0);
+ scroll=150;pull();await flush();assert.equal(reads,0);scroll=0;
+ touch('touchstart',0,0);touch('touchmove',0,100,2);touch('touchend',0,100);await flush();assert.equal(reads,0);
+ draft=true;pull();await flush();assert.equal(reads,0);assert.match(label.textContent,/editing/);draft=false;
+ online=false;pull();await flush();assert.equal(reads,0);assert.match(label.textContent,/No connection/);online=true;
+ pull();await flush();assert.equal(reads,1);assert.equal(statusReads,1);assert.equal(renderCount,1);assert.match(label.textContent,/Refreshed/);
+ assert.deepEqual(account.goals,['retain']);
+ let release;wait=new Promise(r=>release=r);
+ const first=api.refresh();assert.equal(await api.refresh(),false);route='/nutrition';release();assert.equal(await first,false);assert.equal(renderCount,1);wait=null;
+ route='/coach/jack';assert.equal(await api.refresh(),true);assert.equal(renderCount,1,'coach chat must not repaint');
+ route='/home';fail=true;assert.equal(await api.refresh(),false);assert.equal(renderCount,1);assert.match(label.textContent,/Could not refresh/);
+ console.log('PASS: deliberate iOS pull, scroll/short/horizontal/multitouch rejection, offline and draft guard, single flight, route race, preserved coaching chat, read-only calls and failure handling.');
+}
+
+(async()=>{await billing();await auth();await notify();await pullRefresh();
  assert.match(code('release.js'),/1\.0\.8/);
  assert.match(code('app.js'),/class="btn home-journal-cta" href="#\/journal"/);
  assert.match(code('app.js'),/class="ios-coach-back" href="#\/ai-coaching"/);
