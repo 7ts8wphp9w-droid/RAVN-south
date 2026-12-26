@@ -1,0 +1,102 @@
+name: Ravnsouth iOS build 15 — authorised export exemption, internal TestFlight only
+on:
+  push:
+    branches: [ios/issue-74-build15-testflight-exemption]
+    paths: ['.github/workflows/ios-issue-74-build15-testflight-exemption.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ravnsouth-ios-build15-compliance
+  cancel-in-progress: false
+jobs:
+  exemption:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet PyJWT cryptography
+      - name: Apply only the owner-authorised build 15 exemption and verify internal TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          python - <<'PY'
+          import json, os, time, re, urllib.parse, urllib.request, urllib.error, jwt
+          APP='6849974393'
+          def enum(v):
+              return v if isinstance(v,str) and re.fullmatch(r'[A-Z0-9_]{1,80}',v) else 'UNKNOWN'
+          def require(ok, label):
+              if not ok:
+                  print('Precondition failed:',label,flush=True)
+                  raise SystemExit(1)
+          def main():
+              now=int(time.time())
+              token=jwt.encode({'iss':os.environ['ASC_ISSUER_ID'],'iat':now,'exp':now+300,'aud':'appstoreconnect-v1'},os.environ['ASC_KEY'],algorithm='ES256',headers={'kid':os.environ['ASC_KEY_ID']})
+              def request(path,params=None,payload=None):
+                  path='https://api.appstoreconnect.apple.com/v1/'+path
+                  if params: path+='?'+urllib.parse.urlencode(params)
+                  req=urllib.request.Request(path,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='GET' if payload is None else 'PATCH',data=None if payload is None else json.dumps(payload).encode())
+                  with urllib.request.urlopen(req,timeout=35) as r: return json.load(r)
+              def exact(version,build):
+                  result=request('builds',{'filter[app]':APP,'filter[version]':build,'filter[preReleaseVersion.version]':version,'filter[preReleaseVersion.platform]':'IOS','include':'preReleaseVersion,buildBetaDetail,betaGroups,appStoreVersion','fields[builds]':'version,usesNonExemptEncryption,processingState,expired,preReleaseVersion,buildBetaDetail,betaGroups,appStoreVersion','fields[preReleaseVersions]':'version,platform','fields[buildBetaDetails]':'internalBuildState,externalBuildState','fields[betaGroups]':'isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled','fields[appStoreVersions]':'versionString,appVersionState','limit':'10','limit[betaGroups]':'50'})
+                  rows=result.get('data',[])
+                  require(len(rows)==1,'exact iOS build must be unique')
+                  row=rows[0]; a=row['attributes']; rel=row.get('relationships',{})
+                  inc={(x['type'],x['id']):x.get('attributes',{}) for x in result.get('included',[])}
+                  pre=rel.get('preReleaseVersion',{}).get('data') or {}
+                  p=inc.get((pre.get('type'),pre.get('id')),{})
+                  require(a.get('version')==build and p.get('version')==version and p.get('platform')=='IOS','exact marketing version, build and platform')
+                  return row,a,rel,inc
+              _,old,_,_=exact('1.0.2','11')
+              require(old.get('usesNonExemptEncryption') is False,'previous published build exemption must be false')
+              row,a,rel,inc=exact('1.0.8','15')
+              require(a.get('processingState')=='VALID' and a.get('expired') is False,'candidate valid and unexpired')
+              require(rel.get('appStoreVersion',{}).get('data','UNKNOWN') is None,'candidate must not be selected for App Review')
+              require(a.get('usesNonExemptEncryption') in (None,False),'do not overwrite conflicting encryption classification')
+              groups=request('betaGroups',{'filter[app]':APP,'fields[betaGroups]':'isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled','limit':'200'}).get('data',[])
+              private=[g for g in groups if g.get('attributes',{}).get('isInternalGroup') is True and g['attributes'].get('hasAccessToAllBuilds') is True and g['attributes'].get('publicLinkEnabled') is not True]
+              require(len(private)==1,'exactly one existing private internal all-builds group')
+              require(not any(g.get('attributes',{}).get('hasAccessToAllBuilds') is True and g.get('attributes',{}).get('isInternalGroup') is not True for g in groups),'no external all-builds group')
+              groupid=private[0]['id']
+              refs=rel.get('betaGroups',{}).get('data')
+              require(isinstance(refs,list) and all(g.get('id')==groupid for g in refs),'no unexpected candidate group assignment')
+              print('Exact candidate and private group preconditions verified.',flush=True)
+              if a.get('usesNonExemptEncryption') is None:
+                  # This is the sole mutation: exact build 15, same exemption as build 11.
+                  request('builds/'+urllib.parse.quote(row['id'],safe=''),payload={'data':{'type':'builds','id':row['id'],'attributes':{'usesNonExemptEncryption':False}}})
+                  print('Owner-authorised encryption exemption applied to exact build 15.',flush=True)
+              else:
+                  print('Exact build 15 exemption already applied.',flush=True)
+              for i in range(7):
+                  _,read,rels,incs=exact('1.0.8','15')
+                  require(read.get('usesNonExemptEncryption') is False,'Apple readback of exemption')
+                  require(rels.get('appStoreVersion',{}).get('data','UNKNOWN') is None,'no App Store version linked')
+                  g=rels.get('betaGroups',{}).get('data')
+                  require(isinstance(g,list) and all(x.get('id')==groupid for x in g),'no unexpected beta group associated')
+                  bd=rels.get('buildBetaDetail',{}).get('data') or {}
+                  detail=incs.get((bd.get('type'),bd.get('id')),{})
+                  state=enum(detail.get('internalBuildState'))
+                  print('Build 15 exemption readback: FALSE',flush=True)
+                  print('Internal TestFlight state:',state,flush=True)
+                  print('External TestFlight state:',enum(detail.get('externalBuildState')),flush=True)
+                  print('Existing private internal group associated:',bool(g),flush=True)
+                  print('App Store version linked: NO',flush=True)
+                  if state in ('IN_BETA_TESTING','READY_FOR_BETA_TESTING') and g:
+                      print('Internal testing candidate available; actual iPhone installation remains unverified.',flush=True)
+                      break
+                  if i<6: time.sleep(8)
+              else:
+                  print('Export exemption verified; TestFlight association or readiness still pending.',flush=True)
+              print('No public release, App Review, tester permissions, payment, website, database, or Android changes.',flush=True)
+          try:
+              main()
+          except urllib.error.HTTPError as e:
+              print('Apple API operation failed with HTTP',e.code,flush=True)
+              raise SystemExit(1)
+          except Exception as e:
+              print('Operation failed:',type(e).__name__,flush=True)
+              raise SystemExit(1)
+          PY
