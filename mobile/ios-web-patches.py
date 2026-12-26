@@ -73,3 +73,28 @@ for file in ('ios-notifications.js','ios-safe-area.css'):
 assert "hasOwnerDirectory()" in (www/'vault-social.3ef5f6b6.js').read_text()
 assert 'home-journal-cta' in (www/'app.js').read_text()
 print("Applied 1.0.8 iOS-only fixes; no database migration or Android changes")
+
+# iOS-only pull to refresh. The explicit refresh path reads existing data,
+# never reinitialises auth, claims honours, submits a form or buys anything.
+replace('live-community.js','async function snapshot(){','async function snapshot({claimHonours=true}={}){')
+replace('live-community.js',"result(client.rpc('claim_my_hidden_honours')).catch(()=>null)","claimHonours?result(client.rpc('claim_my_hidden_honours')).catch(()=>null):Promise.resolve(null)")
+replace('vault-social.3ef5f6b6.js','window.loadCommunity=async()=>{\n const version=++feedVersion,me=community.identity(),live=await community.snapshot();','window.loadCommunity=async({readOnly=false}={})=>{\n const version=++feedVersion,me=community.identity(),live=await community.snapshot({claimHonours:!readOnly});')
+replace('vault-social.3ef5f6b6.js','if(version!==feedVersion||community.identity()!==me)return;','if(version!==feedVersion||community.identity()!==me)return false;')
+replace('vault-social.3ef5f6b6.js',' celebrations.update(me,arenaTrophyData(),live.daily);',' if(!readOnly)celebrations.update(me,arenaTrophyData(),live.daily);\n return true;')
+replace('repbook-messenger.js','window.repbookMessenger={layout,mount,navLink,sync(){','''// Manual pull reads messages without sending them, changing read receipts,
+ // replacing the composer, or restarting the signed-in session.
+ async function refreshForPull(safe){
+   if(!me||busy||loading||!root()||!safe())return false;
+   const generation=epoch,chat=selected,host=root(),ticket=activeLoad;
+   const next=await rpc('list');
+   if(generation!==epoch||activeLoad!==ticket||loading||busy||root()!==host||selected!==chat||!safe())return false;
+   if(chat&&!next?.chats?.some(c=>c.id===chat))return false;
+   const recent=chat?await rpc('history',{chat}):null;
+   if(generation!==epoch||activeLoad!==ticket||loading||busy||root()!==host||selected!==chat||!safe())return false;
+   inbox=next||{chats:[],invites:[]};
+   if(chat&&Array.isArray(recent)){messages=recent;more=recent.length===50;}
+   badge();paintList();paintThread();return true;
+ }
+ window.repbookMessenger={layout,mount,navLink,refreshForPull,sync(){''')
+replace('index.html','<script defer src="./navigation.js?v=pointer-focus1"></script>','<script defer src="./navigation.js?v=pointer-focus1"></script><script defer src="./ios-pull-refresh.js"></script>')
+shutil.copyfile(base/'store-billing'/'ios-pull-refresh.js',www/'ios-pull-refresh.js')
