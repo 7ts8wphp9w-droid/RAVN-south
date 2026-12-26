@@ -4,6 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../www');
 const mock=String.raw`
+(()=>{
 let account=null; const listeners=[];
 const user={id:'12345678-1234-4123-8123-123456789abc',user_metadata:{age_16_plus_declared:true,display_name:'Regression Member'}};
 const profile={id:user.id,display_name:'Regression Member',discoverable:true};
@@ -13,7 +14,7 @@ const ok=data=>({data,error:null});
 const session=()=>account?{user:account,access_token:'fake-test-session-token'}:null;
 const emit=(event)=>listeners.forEach(f=>f(event,session()));
 const query=table=>{
- const q={select(){return q},eq(){return q},limit(){return q},order(){return q},not(){return q},range(){return q},
+ const q={select(){return q},eq(){return q},limit(){return q},order(){return q},not(){return q},range(){return q},gte(){return q},lte(){return q},lt(){return q},gt(){return q},
  maybeSingle(){return Promise.resolve(ok(table==='vault_profiles'?profile:null))},
  upsert(){testCalls.profileWrites++;return q},update(){testCalls.profileWrites++;return q},delete(){testCalls.profileWrites++;return q},
  then(resolve,reject){return Promise.resolve(ok(table==='vault_profiles'?[profile]:[])).then(resolve,reject)}};
@@ -53,6 +54,7 @@ window.Capacitor={Plugins:{
   openSettings:async()=>{testCalls.settings++},alert:async()=>{}
  }
 }};
+})();
 `;
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp'};
 const server=http.createServer((req,res)=>{
