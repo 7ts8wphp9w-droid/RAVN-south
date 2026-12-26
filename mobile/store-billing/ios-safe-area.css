@@ -7,7 +7,9 @@
 }
 html {background:#0d0a10}
 body {box-sizing:border-box;padding-top:var(--ravn-safe-top);padding-bottom:var(--ravn-safe-bottom);padding-left:var(--ravn-safe-left);padding-right:var(--ravn-safe-right);min-height:100dvh}
-.topbar {top:var(--ravn-safe-top)}
+/* Body padding already reserves the native safe area. A relative top offset
+   moves the banner over the next in-flow control without reserving any space. */
+.topbar {position:relative;top:auto}
 .coach-room {height:calc(100dvh - var(--ravn-safe-top) - var(--ravn-safe-bottom))}
 .coach-room .coach-photo .ios-coach-back {display:grid;place-items:center;width:48px;height:48px;left:8px;top:8px;z-index:5;background:#251c2def;border:1px solid #b39ac4;border-radius:50%;color:#f3e9fa;box-shadow:inset 0 1px 4px #c7afdd44}
 .ios-coach-back svg {width:26px;height:26px;pointer-events:none}
