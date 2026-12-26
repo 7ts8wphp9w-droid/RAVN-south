@@ -64,7 +64,7 @@ jobs:
               return {'id':item['id'], **{k:item.get('attributes',{}).get(k) for k in fields}}
           def prices(path,pointtype):
               items,included,ok=collection(path,{'filter[territory]':'GBR','include':pointtype+',territory','limit':'200'})
-              refs={x['id']:x.get('attributes',{}).get('customerPrice') for x in included if x.get('type') in ('subscriptionPricePoints','inAppPurchasePricePoints')}
+              refs={x['id']:x.get('attributes',{}).get('customerPrice') for x in included if x.get('type') in ('subscriptionPricePoints','inAppPurchasePricePoints','appPricePoints')}
               output=[]
               for x in items:
                   a=x.get('attributes',{}); rel=x.get('relationships',{}).get(pointtype,{}).get('data') or {}
@@ -86,6 +86,14 @@ jobs:
                       elif len(apps)!=1: report['status']='app_not_unique_or_missing'
                       else:
                           app=apps[0]['id']; report['status']='app_found'
+                          schedule=get('/v1/apps/'+app+'/appPriceSchedule')
+                          if schedule and schedule.get('data'):
+                              sid=schedule['data']['id']
+                              report['appDownloadUKManualPrices']=prices('/v1/appPriceSchedules/'+sid+'/manualPrices','appPricePoint')
+                              report['appDownloadUKAutomaticPrices']=prices('/v1/appPriceSchedules/'+sid+'/automaticPrices','appPricePoint')
+                          versions,_,complete=collection('/v1/apps/'+app+'/appStoreVersions',{'filter[platform]':'IOS','limit':'50'})
+                          report['iosVersions']=[record(v,['versionString','appStoreState','appVersionState']) for v in versions]
+                          report['iosVersionsComplete']=complete
                           items,_,complete=collection('/v1/apps/'+app+'/inAppPurchasesV2',{'limit':'200'})
                           report['inAppPurchasesComplete']=complete
                           for item in items:
@@ -105,6 +113,13 @@ jobs:
                               for item in subs:
                                   row=record(item,['name','productId','state','subscriptionPeriod'])
                                   row['ukPrices']=prices('/v1/subscriptions/'+item['id']+'/prices','subscriptionPricePoint')
+                                  loc,_,ok=collection('/v1/subscriptions/'+item['id']+'/subscriptionLocalizations',{'limit':'50'})
+                                  row['localizationsComplete']=ok
+                                  row['localizations']=[record(v,['locale','name','description','state']) for v in loc]
+                                  shot=get('/v1/subscriptions/'+item['id']+'/appStoreReviewScreenshot')
+                                  row['reviewScreenshot']=record(shot['data'],['assetDeliveryState']) if shot and shot.get('data') else None
+                                  av=get('/v1/subscriptions/'+item['id']+'/subscriptionAvailability',{'include':'availableTerritories','limit[availableTerritories]':'50'})
+                                  row['availabilityConfigured']=bool(av and av.get('data'))
                                   report['subscriptions'].append(row)
               except Exception as e:
                   report['status']='audit_error'
