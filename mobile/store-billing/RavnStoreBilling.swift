@@ -107,6 +107,17 @@ public class RavnStoreBillingPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard preflight["ready"] as? Bool == true, let member = preflight["member"] as? String, UUID(uuidString: member) == uuid else {
                     call.reject("Subscription unavailable or an existing membership requires management"); return
                 }
+                // A prior StoreKit transaction must be reconciled, not charged again.
+                for await result in StoreKit.Transaction.unfinished {
+                    if case .verified(let transaction) = result, ids.contains(transaction.productID) {
+                        call.reject("Existing Apple transaction requires Restore Purchases"); return
+                    }
+                }
+                for await result in StoreKit.Transaction.currentEntitlements {
+                    if case .verified(let transaction) = result, ids.contains(transaction.productID) {
+                        call.reject("Existing Apple subscription requires Restore Purchases or Manage Subscription"); return
+                    }
+                }
                 guard let product = try await Product.products(for: [id]).first, product.type == .autoRenewable else { call.reject("Subscription unavailable"); return }
                 switch try await product.purchase(options: [.appAccountToken(uuid)]) {
                 case .success(let result):
@@ -161,5 +172,6 @@ public class RavnStoreBillingPlugin: CAPPlugin, CAPBridgedPlugin {
 class RavnBillingViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(RavnStoreBillingPlugin())
+        bridge?.registerPluginInstance(RavnNotificationsPlugin())
     }
 }

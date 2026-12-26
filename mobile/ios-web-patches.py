@@ -1,0 +1,75 @@
+"""Apply iOS-only overlays to the staged immutable 1.0.8 website."""
+from pathlib import Path
+import shutil
+base=Path(__file__).resolve().parent
+www=base/'www'
+def replace(path,old,new,count=1):
+    p=www/path
+    s=p.read_text()
+    assert s.count(old)==count, (path, s.count(old),count)
+    p.write_text(s.replace(old,new))
+
+assert (www/'release.js').read_text().strip()=='window.ravnRelease = "1.0.8";'
+# Email verification and password recovery happen on the existing secure website.
+replace('member-entrance.js',"location.origin+'/'","'https://ravnsouth.com/'",3)
+replace('vault-social.3ef5f6b6.js',"new URL('/',location.origin)","new URL('https://ravnsouth.com/')",2)
+replace('member-safety.js',"location.origin+'/'+route","'https://ravnsouth.com/'+route")
+replace('premium-sandbox.js',"const requested=new URLSearchParams(location.search).get('billing')==='sandbox';","const requested=false; // Never offer web/Stripe checkout in the iOS package.")
+replace('disclaimer.js',"The site currently does not provide live member messaging, verified identities, background checks or a staffed moderation service. A matching suggestion is not a safety assurance. Do not use demo messaging or contact forms to seek urgent help, and do not assume that anyone has received a message.","Wings Messenger provides private member messaging and group conversations. You can report a message or member and block members in Wings. Accounts are not verified identities and we do not perform background checks. Do not use messaging or contact forms to seek urgent help; they are not monitored for emergencies.")
+
+# App Store products only. Don't use coaching routes as a purchase fallback.
+shutil.copyfile(base/'store-billing/member-billing.js',www/'member-billing.js')
+replace('app.js','${monthlyPrice(amount)}</b> / month','${esc(memberBilling.displayPrice(id))}</b> / month')
+replace('app.js','Save £1.99 a month compared with two individual plans.','Choose both coaches in one plan.')
+replace('app.js','Prices are monthly in GBP. You won’t be charged for using the demos.','Store prices are displayed in your local currency when available. Repbook has no recurring fee or second sign-up purchase within this paid iOS app.')
+replace('app.js','${sandbox?"":memberBilling.buy(id,title,amount)} ${limit===30?`<a href="#/coach/${id}">Open ${title} →</a>`:\'\'}','${memberBilling.buy(id,title,amount)}')
+# Use an actual visible target instead of a transparent image hotspot.
+replace('app.js','<a href="#/ai-coaching" aria-label="Back to coaches"></a>','<a class="ios-coach-back" href="#/ai-coaching" aria-label="Back to coaches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></a>')
+replace('navigation.js','main.tabIndex = -1;\n    main.focus({preventScroll: true});','if (main) { main.tabIndex = -1; main.focus({preventScroll: true}); }\n    window.dispatchEvent(new Event("ravn:route"));')
+
+# Prevent concurrent auth initialisation on password response + token refresh.
+# Keep the same Supabase project, auth storage and account IDs.
+replace('member-entrance.js',"let awaitingConfirmation=null;","let awaitingConfirmation=null, pendingUser=null, preserveLocal=false;")
+replace('member-entrance.js',"    const ticket=++generation;\n    account=null;","    if(user && pendingUser===user.id && !awaitingConfirmation)return;\n    const ticket=++generation;\n    pendingUser=user?.id||null;preserveLocal=false;\n    account=null;")
+replace('member-entrance.js',"        awaitingConfirmation=user;","        pendingUser=null;\n        awaitingConfirmation=user;")
+replace('member-entrance.js',"        s={...structuredClone(defaults),...JSON.parse(localStorage.getItem('ravn-member-'+user.id)||'{}'),joined:true,tier:'Free'};","""        let cached={};
+        try{
+          const parsed=JSON.parse(localStorage.getItem('ravn-member-'+user.id)||'{}');
+          if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('Invalid local member cache');
+          cached=parsed;
+        }catch{preserveLocal=true;} // Never overwrite an unreadable cache.
+        s={...structuredClone(defaults),...cached,joined:true,tier:'Free'};""")
+replace('member-entrance.js',"    }catch(e){if(ticket===generation)issue=e.message}\n    if(ticket===generation){render();","    }catch(e){if(ticket===generation)issue=user?'Signed-in account could not load its member data. Check your connection and try again.':(e.message||'Unable to open Ravnsouth.')}\n    if(ticket===generation){pendingUser=null;render();")
+replace('member-entrance.js',"save=()=>{if(account)localStorage.setItem('ravn-member-'+account.id,JSON.stringify(s))};","save=()=>{if(account&&!preserveLocal){try{localStorage.setItem('ravn-member-'+account.id,JSON.stringify(s))}catch{/* Never block login on local storage. */}}};")
+replace('member-entrance.js',"        showVerification(credentials.email,'Registration submitted. Check your email to continue.',resendCooldown);\n      }","        showVerification(credentials.email,'Registration submitted. Check your email to continue.',resendCooldown);\n      }else if(data?.session?.user){void session(data.session.user);}")
+replace('member-entrance.js',"Open the confirmation link in your inbox to finish joining Ravnsouth. Check spam or junk if you can't find it.","Open the confirmation link in your inbox in Safari to finish joining Ravnsouth, then return to this app and log in. Check spam or junk if you can't find it.")
+replace('member-entrance.js',"If your email is registered, check your inbox for a password reset link.","If your email is registered, open the reset link in Safari, set a new password, then return to the app and log in.")
+# Owner overview and daily badge are supplementary, not authentication requirements.
+replace('live-community.js',"const overview=await result(client.rpc('ravn_owner_overview'));","const overview=await result(client.rpc('ravn_owner_overview')).catch(()=>null);")
+replace('live-community.js',"const receipt=await result(client.rpc('arena_claim_login_badge'));","const receipt=await result(client.rpc('arena_claim_login_badge')).catch(()=>null);")
+
+# Add general notification preferences to account settings and reuse the bell controls.
+replace('app.js',"""+' <button class="btn-outline" data-logout>Log out</button>') + `<div style="margin:28px""","""+' <button class="btn-outline" data-logout>Log out</button>') + iosNotifications.panel() + `<div style="margin:28px""")
+replace('vault-social.3ef5f6b6.js',"try{return window.Notification?.permission==='granted'&&localStorage.getItem(deviceKey())==='on'}catch{return false}","return window.iosNotifications.enabled();")
+replace('vault-social.3ef5f6b6.js',"function deviceControls(dialog){","function browserDeviceControls(dialog){")
+replace('vault-social.3ef5f6b6.js'," deviceControls(alertsDialog);"," window.iosNotifications.mount(alertsDialog);")
+replace('vault-social.3ef5f6b6.js',"""  const worker=await navigator.serviceWorker.getRegistration();
+  if(!document.hidden)repbookSounds.bell();
+  if(worker?.active&&key===deviceKey()&&enabled())await worker.showNotification('Repbook',{body:'You have new activity. Tap the bell to see it.',tag:'repbook-activity'});""","""  if(!document.hidden)repbookSounds.bell();
+  if(key===deviceKey()&&enabled())await window.iosNotifications.alert();""")
+# Direct access from the profile and the bell, not just the website footer.
+replace('vault-social.3ef5f6b6.js',"profileProgress()+ownerPanel()+'<button", 'profileProgress()+ownerPanel()+\'<a class="btn-outline" href="#/settings">Account settings</a> <button')
+replace('vault-social.3ef5f6b6.js','<h2>Notifications</h2><p role="status" data-device-status>', '<h2>Notifications</h2><a class="btn-outline" href="#/settings">Notification settings</a><p role="status" data-device-status>')
+# Remove browser-only device controls in the native bundle.
+p=www/'vault-social.3ef5f6b6.js'
+s=p.read_text(); start=s.index('function browserDeviceControls(dialog){'); end=s.index('async function notifyActivity(',start)
+p.write_text(s[:start]+s[end:])
+# Native safe-area styling is loaded after the web styles. Use a real 44px coach target.
+replace('index.html','width=device-width,initial-scale=1','width=device-width,initial-scale=1,viewport-fit=cover')
+replace('index.html','<script defer src="./app.js?v=1.0.6"></script>','<script defer src="./ios-notifications.js"></script><script defer src="./app.js?v=1.0.6"></script>')
+replace('index.html','</head>','<link rel="stylesheet" href="./ios-safe-area.css"></head>')
+for file in ('ios-notifications.js','ios-safe-area.css'):
+    shutil.copyfile(base/'store-billing'/file,www/file)
+assert "hasOwnerDirectory()" in (www/'vault-social.3ef5f6b6.js').read_text()
+assert 'home-journal-cta' in (www/'app.js').read_text()
+print("Applied 1.0.8 iOS-only fixes; no database migration or Android changes")
