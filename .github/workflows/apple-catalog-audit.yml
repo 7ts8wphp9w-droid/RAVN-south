@@ -1,0 +1,117 @@
+name: Ravnsouth read-only Apple catalogue audit
+on:
+  push:
+    branches: [audit/apple-catalog-20261226]
+    paths: ['.github/workflows/apple-catalog-audit.yml']
+permissions:
+  contents: read
+jobs:
+  inspect-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch approved product metadata using existing Apple integration (encrypted result only)
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 - <<'PY'
+          CERTIFICATE = "-----BEGIN CERTIFICATE-----\nMIIEOTCCAqGgAwIBAgIUF1XKVADE5ltM2/07WxIDrwdyLqswDQYJKoZIhvcNAQEL\nBQAwLDEqMCgGA1UEAwwhUmF2bnNvdXRoIGVuY3J5cHRlZCBjYXRhbG9nIGF1ZGl0\nMB4XDTI2MTIyNjA0MjQ1N1oXDTI2MTIyODA0MjQ1N1owLDEqMCgGA1UEAwwhUmF2\nbnNvdXRoIGVuY3J5cHRlZCBjYXRhbG9nIGF1ZGl0MIIBojANBgkqhkiG9w0BAQEF\nAAOCAY8AMIIBigKCAYEArmQl8QxQBtRoGIWvqkponGxm6nfSGkdWrNBtdIUr1EUC\nZG0UUNrYkmRHn6LA5Wzhs5hL5m2nlVZ4nNbaFXfMIkptCC+yH058GwOngQBAPOIm\ngMBtgkqe8CyN3KzjPsFFAotrefv5Jnm3jujDHSq2OZxDHezzP0UDip1wMaMHPC4Y\n/vRnVk111DQaPkswdG0f0VsXXwwbGgI1pHOp+7fjq66enUKLD5g49S13wol+11t0\nz2PEuz1gpJl+hEFRuFqXrvh3yMRXywyy8Ed2oNFp+PhjsiVMjmYaCHSUJQ7VfT1T\nZulJJrTwIur5laEwPnozMhCWhSSZqTytetrsaKRCb4Q/+QIIUe9OXThxv29S9Bv1\n/vCop/VLbuFRqpf7LS//N3X41QBa2jK+DSW6PmmZ1lWtX348yBsMkQm7cCJSqe2k\nZmJWeb1lxFu95cHFIkKfvdqBcbhYkrMx5MrLhBKW8JrmA53LijzyATorrFDQqCoM\nRznxFL98/5v6FzfNs/m/AgMBAAGjUzBRMB0GA1UdDgQWBBRzAD7b2RNBANdJhL1P\ngd6F1gDqjzAfBgNVHSMEGDAWgBRzAD7b2RNBANdJhL1Pgd6F1gDqjzAPBgNVHRMB\nAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQCQdZGuBO1tPg3zkLcNi6MXFngU\ndndaQqVcqCeZQP+xjMDMaAVhLGfG9v7vskxkLVziDCCa8wy/skQsjMi63Dy7Npl9\nVyvC3Y7tAsKLU4fNyZFoi9Ue8PHrSvH5lQoHUCgZihY5P91XrKGMC7zFCKctfD7E\nKzzVlAtlyxz+8WTQq9pX4y9bTkQR0qn8X0KC19cgA3cZsILPP5l8kI+Z8bVZZ+OC\nvps5gRlhw6Z5wYnk8aQwxOg9f4TLWwDSCVodFgO4oHDv08hv2C8+9JGESI7Ansgi\nQ/jP7inMIra+WiDCqjrhek/M398eNnTeyEns90Q40xyr62IlMKNwwAcs9KETFl6b\nIeGc+io8NzVAsJJ1EzN3rxKJ4l7/ONKzfh760EXZYSVhD5XMoOhqr2xz5cZ+wyRU\ndi92Y1BfyqRcQj6FYb2LAgmzn4uUp9ZMngRzrLSf3gu6tPV4sHUfuUPatpCEA2MG\nuKQtxWvtXuNLOn9/GrqOBKuNTIBWRt3dGMXGdOU=\n-----END CERTIFICATE-----\n"
+          import os, json, time, base64, subprocess, tempfile, urllib.request, urllib.parse, urllib.error
+          from pathlib import Path
+          host='https://api.appstoreconnect.apple.com'
+          report={'bundleId':'com.ravnsouth.repbook','inAppPurchases':[], 'subscriptions':[], 'errors':[]}
+          def b64(b): return base64.urlsafe_b64encode(b).decode().rstrip('=')
+          def js(x): return b64(json.dumps(x,separators=(',',':')).encode())
+          def sign(key, data):
+              der=subprocess.run(['openssl','dgst','-sha256','-sign',str(key)],input=data,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True).stdout
+              def tlv(pos):
+                  tag=der[pos]; size=der[pos+1]; pos+=2
+                  if size & 128:
+                      n=size&127; size=int.from_bytes(der[pos:pos+n],'big'); pos+=n
+                  return tag, der[pos:pos+size], pos+size, pos
+              tag, val, end, start=tlv(0)
+              assert tag==48
+              t,r,nxt,_=tlv(start); t2,s,_,_=tlv(nxt); assert t==2 and t2==2
+              return int.from_bytes(r,'big').to_bytes(32,'big')+int.from_bytes(s,'big').to_bytes(32,'big')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def get(path,query=None):
+              url=path if path.startswith('https://') else host+path
+              parts=urllib.parse.urlsplit(url)
+              if parts.scheme!='https' or parts.netloc!='api.appstoreconnect.apple.com': raise ValueError('URL scope')
+              if query: url+='?'+urllib.parse.urlencode(query)
+              req=urllib.request.Request(url,headers={'Authorization':'Bearer '+token,'Accept':'application/json'},method='GET')
+              try:
+                  with opener.open(req,timeout=25) as res: return json.load(res)
+              except urllib.error.HTTPError as e:
+                  report['errors'].append({'endpoint':parts.path,'status':e.code})
+                  return None
+          def collection(path,query=None):
+              result=[]; included=[]; nxt=path
+              while nxt:
+                  response=get(nxt,query)
+                  if response is None: return result,included,False
+                  result+=response.get('data',[]); included+=response.get('included',[])
+                  nxt=response.get('links',{}).get('next'); query=None
+              return result,included,True
+          def record(item,fields):
+              return {'id':item['id'], **{k:item.get('attributes',{}).get(k) for k in fields}}
+          def prices(path,pointtype):
+              items,included,ok=collection(path,{'filter[territory]':'GBR','include':pointtype+',territory','limit':'200'})
+              refs={x['id']:x.get('attributes',{}).get('customerPrice') for x in included if x.get('type') in ('subscriptionPricePoints','inAppPurchasePricePoints')}
+              output=[]
+              for x in items:
+                  a=x.get('attributes',{}); rel=x.get('relationships',{}).get(pointtype,{}).get('data') or {}
+                  output.append({'startDate':a.get('startDate'),'endDate':a.get('endDate'),'customerPrice':refs.get(rel.get('id'))})
+              return {'complete':ok,'prices':output}
+          with tempfile.TemporaryDirectory() as tmp:
+              try:
+                  key=Path(tmp)/'private.p8'
+                  secret=os.environ.get('ASC_KEY','')
+                  if not secret or not os.environ.get('ASC_ISSUER_ID') or not os.environ.get('ASC_KEY_ID'):
+                      report['status']='missing_credentials'
+                  else:
+                      key.write_text(secret.replace('\\n','\n')); key.chmod(0o600)
+                      now=int(time.time())
+                      payload=js({'alg':'ES256','kid':os.environ['ASC_KEY_ID'],'typ':'JWT'})+'.'+js({'iss':os.environ['ASC_ISSUER_ID'],'iat':now-5,'exp':now+900,'aud':'appstoreconnect-v1'})
+                      token=payload+'.'+b64(sign(key,payload.encode()))
+                      apps,_,ok=collection('/v1/apps',{'filter[bundleId]':report['bundleId'],'limit':'20'})
+                      if not ok: report['status']='app_lookup_failed'
+                      elif len(apps)!=1: report['status']='app_not_unique_or_missing'
+                      else:
+                          app=apps[0]['id']; report['status']='app_found'
+                          items,_,complete=collection('/v1/apps/'+app+'/inAppPurchasesV2',{'limit':'200'})
+                          report['inAppPurchasesComplete']=complete
+                          for item in items:
+                              row=record(item,['name','productId','inAppPurchaseType','state'])
+                              schedule=get('/v2/inAppPurchases/'+item['id']+'/iapPriceSchedule')
+                              if schedule and schedule.get('data'):
+                                  sid=schedule['data']['id']
+                                  row['ukManualPrices']=prices('/v1/inAppPurchasePriceSchedules/'+sid+'/manualPrices','inAppPurchasePricePoint')
+                                  row['ukAutomaticPrices']=prices('/v1/inAppPurchasePriceSchedules/'+sid+'/automaticPrices','inAppPurchasePricePoint')
+                              report['inAppPurchases'].append(row)
+                          groups,_,complete=collection('/v1/apps/'+app+'/subscriptionGroups',{'limit':'200'})
+                          report['subscriptionGroupsComplete']=complete
+                          report['subscriptionsComplete']=complete
+                          for group in groups:
+                              subs,_,complete=collection('/v1/subscriptionGroups/'+group['id']+'/subscriptions',{'limit':'200'})
+                              report['subscriptionsComplete'] &= complete
+                              for item in subs:
+                                  row=record(item,['name','productId','state','subscriptionPeriod'])
+                                  row['ukPrices']=prices('/v1/subscriptions/'+item['id']+'/prices','subscriptionPricePoint')
+                                  report['subscriptions'].append(row)
+              except Exception as e:
+                  report['status']='audit_error'
+                  report['errorType']=type(e).__name__
+              cert=Path(tmp)/'pub.pem'
+              cert.write_text(CERTIFICATE)
+              encrypted=subprocess.run(['openssl','cms','-encrypt','-aes-256-cbc','-binary','-outform','DER',str(cert)],input=json.dumps(report).encode(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True).stdout
+              print('ENCRYPTED_CATALOG_RESULT='+base64.b64encode(encrypted).decode())
+          
+          PY
