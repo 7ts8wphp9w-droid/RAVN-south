@@ -1,4 +1,4 @@
-name: Ravnsouth read-only Apple catalogue audit
+name: Ravnsouth Apple subscription metadata maintenance
 on:
   push:
     branches: [audit/apple-catalog-20261226]
@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Fetch approved product metadata using existing Apple integration (encrypted result only)
+      - name: Check build and subscription details using existing Apple integration (encrypted result only)
         env:
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -20,7 +20,7 @@ jobs:
           set -euo pipefail
           umask 077
           python3 - <<'PY'
-          CERTIFICATE = "-----BEGIN CERTIFICATE-----\nMIIEOTCCAqGgAwIBAgIUF1XKVADE5ltM2/07WxIDrwdyLqswDQYJKoZIhvcNAQEL\nBQAwLDEqMCgGA1UEAwwhUmF2bnNvdXRoIGVuY3J5cHRlZCBjYXRhbG9nIGF1ZGl0\nMB4XDTI2MTIyNjA0MjQ1N1oXDTI2MTIyODA0MjQ1N1owLDEqMCgGA1UEAwwhUmF2\nbnNvdXRoIGVuY3J5cHRlZCBjYXRhbG9nIGF1ZGl0MIIBojANBgkqhkiG9w0BAQEF\nAAOCAY8AMIIBigKCAYEArmQl8QxQBtRoGIWvqkponGxm6nfSGkdWrNBtdIUr1EUC\nZG0UUNrYkmRHn6LA5Wzhs5hL5m2nlVZ4nNbaFXfMIkptCC+yH058GwOngQBAPOIm\ngMBtgkqe8CyN3KzjPsFFAotrefv5Jnm3jujDHSq2OZxDHezzP0UDip1wMaMHPC4Y\n/vRnVk111DQaPkswdG0f0VsXXwwbGgI1pHOp+7fjq66enUKLD5g49S13wol+11t0\nz2PEuz1gpJl+hEFRuFqXrvh3yMRXywyy8Ed2oNFp+PhjsiVMjmYaCHSUJQ7VfT1T\nZulJJrTwIur5laEwPnozMhCWhSSZqTytetrsaKRCb4Q/+QIIUe9OXThxv29S9Bv1\n/vCop/VLbuFRqpf7LS//N3X41QBa2jK+DSW6PmmZ1lWtX348yBsMkQm7cCJSqe2k\nZmJWeb1lxFu95cHFIkKfvdqBcbhYkrMx5MrLhBKW8JrmA53LijzyATorrFDQqCoM\nRznxFL98/5v6FzfNs/m/AgMBAAGjUzBRMB0GA1UdDgQWBBRzAD7b2RNBANdJhL1P\ngd6F1gDqjzAfBgNVHSMEGDAWgBRzAD7b2RNBANdJhL1Pgd6F1gDqjzAPBgNVHRMB\nAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQCQdZGuBO1tPg3zkLcNi6MXFngU\ndndaQqVcqCeZQP+xjMDMaAVhLGfG9v7vskxkLVziDCCa8wy/skQsjMi63Dy7Npl9\nVyvC3Y7tAsKLU4fNyZFoi9Ue8PHrSvH5lQoHUCgZihY5P91XrKGMC7zFCKctfD7E\nKzzVlAtlyxz+8WTQq9pX4y9bTkQR0qn8X0KC19cgA3cZsILPP5l8kI+Z8bVZZ+OC\nvps5gRlhw6Z5wYnk8aQwxOg9f4TLWwDSCVodFgO4oHDv08hv2C8+9JGESI7Ansgi\nQ/jP7inMIra+WiDCqjrhek/M398eNnTeyEns90Q40xyr62IlMKNwwAcs9KETFl6b\nIeGc+io8NzVAsJJ1EzN3rxKJ4l7/ONKzfh760EXZYSVhD5XMoOhqr2xz5cZ+wyRU\ndi92Y1BfyqRcQj6FYb2LAgmzn4uUp9ZMngRzrLSf3gu6tPV4sHUfuUPatpCEA2MG\nuKQtxWvtXuNLOn9/GrqOBKuNTIBWRt3dGMXGdOU=\n-----END CERTIFICATE-----\n"
+          CERTIFICATE = "-----BEGIN CERTIFICATE-----\nMIIEIzCCAougAwIBAgIUE8Im/R4snvPugiEhn7qsfQCFqyIwDQYJKoZIhvcNAQEL\nBQAwITEfMB0GA1UEAwwWUmF2bnNvdXRoIHJldmlldyBhdWRpdDAeFw0yNjEyMjYw\nNDMwMjhaFw0yNjEyMjgwNDMwMjhaMCExHzAdBgNVBAMMFlJhdm5zb3V0aCByZXZp\nZXcgYXVkaXQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQC62khpCtsS\nbcv54xaPvpBCzDegkZd3B7RSL8mqOHt8lTDRc/rTjVJ6ArCImQupKVCrQ5HbJ6zx\nq/f69wjr7yBnIT8+Ht0FA78qIWDzQku0NWXPD3xmGWBhj7irTKyHIH/B4joiXjj+\n/uxbWAvUDNlR3yN5SG5dBVAzhBMJ9Q/QCy+oSQUkKVhzi0ybbja10CwR1UHPcW67\nN7sxfm3ZvZaF47IAhSiYGjYLfBb1fCQB85RXYoZczukN/cI+BMYw+YFQTmOh1S/x\n+o2s2A9iQmchLw63/xEbzwBKmbt6OOYrh/X5DLVcLmGxPFuWs9fmy8D22Jc7+D2b\nxHgopZu+/kZVJM2JQ/FFj08R1PMXK0V6KSEwLCyWAoobw2K2t7hzLOtnx8PnBODI\n1EKB9u8mcAdJ9Dy59joUkOWsgt7OEeW6KQHWKb1YyIef+X3tKXnsnWHgyTU4YjL4\npMbeSPzRc2Kvb3a1GRAMwL+H67koOZ8crPFIYXiqy7TA+O+n5bpm+9UCAwEAAaNT\nMFEwHQYDVR0OBBYEFDvHvQgowrMAWExi6c2LcGbvslhxMB8GA1UdIwQYMBaAFDvH\nvQgowrMAWExi6c2LcGbvslhxMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQEL\nBQADggGBAAANkMcOGwB+D5KFR7ztqcSSxsDE1qgP8nMxxAqrEwozU7VYJ0F7RcjK\nUkeUrFdAa7AaQGvzgLD6L50wZnT2KxyahaC50b4XXaK4x1z1BaTf8HmkTiAXm40b\nBEFRVJha7IAkX245gLOGlTfBetCwU9Oj53xQGgWA6lKGr3U/Et7lEJOqKNP0Pdgu\nDzDaN0QEYpdk5p8YZqlJ3zy+K+PoMzy0EOc2IhgwoXs1DtPzozwGZHkjn7CkzpsM\njCnxKoijXw2KqFFNfixff2oE4BECd14ZcOWlCPi+z2BvDaRQOPmuR5PFd7JIO/KK\nbrMIXkVYZ5g/rAq2cNUqqhp0KzUKjme4gkt3VWaLKLXI6fru2RrVy5rmkoE3Zw5q\nlajk0yvmO6nwShd93eQVRcjZlGvGFvPxL00eqiuP4eIzure//nC0P5NVkle2fDDY\nHLvK4q2TTQk2scuJX+szNv42qT4WY7QyqDJnO5zXSvj5UJXyIBOIjJl4lsRCPYiz\nJXzcS1rYFw==\n-----END CERTIFICATE-----\n"
           import os, json, time, base64, subprocess, tempfile, urllib.request, urllib.parse, urllib.error
           from pathlib import Path
           host='https://api.appstoreconnect.apple.com'
@@ -94,6 +94,25 @@ jobs:
                           versions,_,complete=collection('/v1/apps/'+app+'/appStoreVersions',{'filter[platform]':'IOS','limit':'50'})
                           report['iosVersions']=[record(v,['versionString','appStoreState','appVersionState']) for v in versions]
                           report['iosVersionsComplete']=complete
+                          for v in report['iosVersions']:
+                              b=get('/v1/appStoreVersions/'+v['id']+'/build')
+                              v['build']=record(b['data'],['version','processingState']) if b and b.get('data') else None
+                          builds,_,complete=collection('/v1/builds',{'filter[app]':app,'include':'preReleaseVersion','limit':'100'})
+                          report['builds']=[record(b,['version','processingState','uploadedDate','expired']) for b in builds]
+                          for b in report['builds']:
+                              pre=get('/v1/builds/'+b['id']+'/preReleaseVersion')
+                              b['marketingVersion']=pre['data']['attributes']['version'] if pre and pre.get('data') else None
+                          av=get('/v1/apps/'+app+'/appAvailabilityV2')
+                          if av and av.get('data'):
+                              terr,_,ok=collection('/v2/appAvailabilities/'+av['data']['id']+'/territoryAvailabilities',{'include':'territory','limit':'200'})
+                              report['appTerritories']=[{'territory':t.get('relationships',{}).get('territory',{}).get('data',{}).get('id'),'available':t.get('attributes',{}).get('available')} for t in terr]
+                          try:
+                              req=urllib.request.Request('https://boalacuzelujpifbbptm.supabase.co/functions/v1/apple-member-billing',headers={'Accept':'application/json'},method='GET')
+                              with urllib.request.urlopen(req,timeout=15) as res:
+                                  health=json.load(res)
+                                  report['billingHealth']={k:health.get(k) for k in ['sandboxEnabled','productionEnabled','ready','status']}
+                          except urllib.error.HTTPError as e:
+                              report['billingHealth']={'status':e.code}
                           items,_,complete=collection('/v1/apps/'+app+'/inAppPurchasesV2',{'limit':'200'})
                           report['inAppPurchasesComplete']=complete
                           for item in items:
@@ -107,7 +126,10 @@ jobs:
                           groups,_,complete=collection('/v1/apps/'+app+'/subscriptionGroups',{'limit':'200'})
                           report['subscriptionGroupsComplete']=complete
                           report['subscriptionsComplete']=complete
+                          report['groups']=[]
                           for group in groups:
+                              loc,_,ok=collection('/v1/subscriptionGroups/'+group['id']+'/subscriptionGroupLocalizations',{'limit':'50'})
+                              report['groups'].append({'id':group['id'],'name':group.get('attributes',{}).get('referenceName'),'localizations':[record(l,['locale','name','state']) for l in loc]})
                               subs,_,complete=collection('/v1/subscriptionGroups/'+group['id']+'/subscriptions',{'limit':'200'})
                               report['subscriptionsComplete'] &= complete
                               for item in subs:
@@ -117,9 +139,14 @@ jobs:
                                   row['localizationsComplete']=ok
                                   row['localizations']=[record(v,['locale','name','description','state']) for v in loc]
                                   shot=get('/v1/subscriptions/'+item['id']+'/appStoreReviewScreenshot')
-                                  row['reviewScreenshot']=record(shot['data'],['assetDeliveryState']) if shot and shot.get('data') else None
+                                  row['reviewScreenshot']=record(shot['data'],['assetDeliveryState','fileName','imageAsset']) if shot and shot.get('data') else None
                                   av=get('/v1/subscriptions/'+item['id']+'/subscriptionAvailability',{'include':'availableTerritories','limit[availableTerritories]':'50'})
                                   row['availabilityConfigured']=bool(av and av.get('data'))
+                                  if row['availabilityConfigured']:
+                                      row['availableInNewTerritories']=av['data'].get('attributes',{}).get('availableInNewTerritories')
+                                      terr,_,complete=collection('/v1/subscriptionAvailabilities/'+av['data']['id']+'/availableTerritories',{'limit':'200'})
+                                      row['territories']=[t['id'] for t in terr]
+                                      row['territoriesComplete']=complete
                                   report['subscriptions'].append(row)
               except Exception as e:
                   report['status']='audit_error'
